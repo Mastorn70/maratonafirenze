@@ -787,6 +787,16 @@ textarea.ed-input{resize:vertical;font-size:.78rem;}
 .session[draggable=true],.rest-cell[draggable=true]{cursor:grab;}
 .s-addons{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.35rem;}
 .s-addon{font-size:.62rem;padding:.12rem .4rem;border-radius:10px;border:1px solid #38bdf855;color:#38bdf8;background:#38bdf814;white-space:nowrap;}
+
+details.fold{border:1px solid var(--b1);border-radius:6px;background:var(--surf);margin-bottom:1rem}
+details.fold>summary{cursor:pointer;list-style:none;padding:.5rem .8rem;font-size:.78rem;font-weight:700;display:flex;align-items:center;gap:.5rem;color:var(--txt2)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:'▸';font-size:.7rem;transition:transform .15s}
+details.fold[open]>summary::before{transform:rotate(90deg)}
+details.fold>.adh-chart,details.fold>.weekly-load-chart{border:0;margin-bottom:0;border-top:1px solid var(--b1);border-radius:0 0 6px 6px !important}
+details.fold.bal-mid{border-color:#f59e0b88;background:rgba(245,158,11,.07)}
+details.fold.bal-high{border-color:#ef444488;background:rgba(239,68,68,.08)}
+details.fold .bal-body{padding:.2rem .9rem .7rem}
 </style>
 </head>
 <body>
@@ -1555,6 +1565,22 @@ function wSetGaraDay(day){if(wizCfg.runDays.includes(day)){wizCfg.garaTestDay=da
 
 
 // Rigenera i ritmi nelle descrizioni create da varianti/ripetute personalizzate, usando il target attuale dell'atleta
+function descIsAuto(desc){
+  const first=String(desc||'').split('\n')[0];
+  try{
+    for(let i=0;i<WO_VARIANTS.length;i++){
+      const pat=WO_VARIANTS[i][2].split(/\{\w+\}/).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('[^\\n]*?');
+      if(new RegExp('^'+pat+'$').test(first)) return true;
+    }
+    return /^\d+ km risc\. \+ (\d+)×(\d+)m a .*? \(rec\. (\d+)(["'])(?: trotto)?\) \+ \d+ km def\./.test(first);
+  }catch(e){ return false; }
+}
+function shiftPaceText(t,d){
+  if(!t||typeof t!=='string'||!d) return t;
+  const sh=(m,s)=>fmtPace(+m*60+ +s+d);
+  return t.replace(/\b(\d):([0-5]\d)(?:\s*[–-]\s*(\d):([0-5]\d))?(\s*\/km)/g,(x,a,b,c,e,u)=>
+    c!==undefined? `${sh(a,b)}–${sh(c,e)}${u}` : `${sh(a,b)}${u}`);
+}
 function refreshDescPaces(desc){
   if(!desc||typeof desc!=='string') return desc;
   const first=desc.split('\n')[0];
@@ -1577,6 +1603,7 @@ function overlayEdits(pl, edits){
       if (e.km        !== undefined) session.km        = e.km;    else if (e.type==='rest') session.km = undefined;
       if (e.dur       !== undefined) session.dur       = e.dur;
       if (e.desc      !== undefined) session.desc      = refreshDescPaces(e.desc);
+      if (e.desc !== undefined && e.km === undefined && session.type === 'rep'){ const k=descKm(session); if(k!=null) session.km=k; }
       if (e.zone      !== undefined) session.zone      = e.zone;
       if (e.special   !== undefined) session.special   = e.special;
       if (e.crossMode !== undefined) session.crossMode = e.crossMode;
@@ -1588,9 +1615,9 @@ function overlayEdits(pl, edits){
   return pl;
 }
 function basePlanFor(p){
-  return buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
+  return normalizeRepKm(buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
     runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,
-    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
+    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate}));
 }
 function effectivePlan(p, edits, mode){
   edits = edits || {};
@@ -1773,7 +1800,7 @@ function saveCalibration(){
 function applyCalibGoal(min){
   const g = Math.max(150, Math.min(360, min));
   saveCalibration();
-  store[activePid].goalMin = g; saveStore(store);
+  updateGoal(g);
   closeModal(); renderTopbar(); renderTab();
   showToast(`🎯 Obiettivo impostato a ${fmtGoal(g)}`);
 }
@@ -1916,9 +1943,16 @@ function pickGoal(m){
 
 function updateGoal(v){
   const g=parseInt(v);
+  const _a=store[activePid];
+  const _d=Math.round(g*60/42.195)-Math.round((_a.goalMin||210)*60/42.195);
+  if(_d && _a.sessionEdits) Object.values(_a.sessionEdits).forEach(e=>{
+    if(e.desc && !descIsAuto(e.desc)) e.desc=shiftPaceText(e.desc,_d);
+    if(e.special) e.special=shiftPaceText(e.special,_d);
+  });
   store[activePid].goalMin=g;
   saveStore(store);
   zones=calcZones(g);
+  try{ applySessionEdits(); renderTab(); }catch(e){}
   const tg=el('topGoal'); if(tg) tg.textContent=fmtGoal(g);
   // Update zone chips
   const zz=zones;
@@ -1980,7 +2014,7 @@ function gzPace(z){
   const f=o=>o?`${fmtPace(o.lo)}–${fmtPace(o.hi)}/km`:'';
   return ({1:f(zones.easy),2:f(zones.easy),3:f(zones.mp),4:f(zones.threshold),5:f(zones.rep)})[z]||'';
 }
-function sessionSegments(s){
+function sessionSegments(s,raw){
   const km=s.km||0, d=(s.desc||'').replace(/\n/g,' '), seg=[];
   const push=(k,z,l)=>{ if(k>0.05) seg.push({km:k,z,l}); };
   const num1=x=>parseFloat(String(x).replace(',','.'));
@@ -2021,11 +2055,23 @@ function sessionSegments(s){
   // riallinea la somma ai km della sessione
   const tot=seg.reduce((a,x)=>a+x.km,0);
   // il lavoro (zone 2-5) non si tocca: l'eventuale differenza si assorbe su riscaldamento/recupero/defaticamento
-  if(tot>0&&Math.abs(tot-km)>0.3){
+  if(!raw&&tot>0&&Math.abs(tot-km)>0.3){
     const z1=seg.filter(x=>x.z===1), z1s=z1.reduce((a,x)=>a+x.km,0), work=tot-z1s;
     if(z1s>0){ const f=Math.max(0.3,(km-work)/z1s); z1.forEach(x=>x.km*=f); }
   }
   return seg;
+}
+// km totali di una ripetuta ricavati dalla descrizione: riscaldamento + ripetute + recuperi + defaticamento
+function descKm(s){
+  if(!s||s.type!=='rep'||!s.desc) return null;
+  const first=String(s.desc).split('\n')[0];
+  if(!/(\d+)\s*×\s*(\d+)\s*m|piramide|\d+×\(\d+'/i.test(first)) return null;
+  const seg=sessionSegments({type:'rep',km:s.km||0,desc:first},true), tot=seg.reduce((a,x)=>a+x.km,0);
+  return tot>0?Math.round(tot*2)/2:null;
+}
+function normalizeRepKm(pl){
+  pl.forEach(w=>w.sessions.forEach(x=>{ if(x.type==='rep'){ const k=descKm(x); if(k!=null) x.km=k; } }));
+  return pl;
 }
 function stepBarHtml(s,maxKm,height){
   const seg=sessionSegments(s), tot=seg.reduce((a,x)=>a+x.km,0)||1, w=Math.max(8,Math.round((s.km||0)/maxKm*100));
@@ -2367,7 +2413,7 @@ function renderWeeklyLoadChart(){
   }).join('');
   const filters=typeOrder.map(type=>`<button class="weekly-load-filter-btn ${activeTypes.has(type)?'active':''}" style="--filter-color:${typeColors[type]}" onclick="toggleWeeklyLoadFilter('${type}')">
     <i class="weekly-load-filter-dot"></i>${typeLabels[type]}</button>`).join('');
-  return `<div class="weekly-load-chart">
+  return `<details class="fold"><summary>📊 Carico settimanale <span style="font-weight:400;color:var(--txt3)">km per tipologia</span></summary><div class="weekly-load-chart">
     <div class="weekly-load-title">Carico settimanale <span>km per tipologia</span></div>
     <div class="weekly-load-scroll-wrap">
       <div class="weekly-load-layout">
@@ -2379,7 +2425,7 @@ function renderWeeklyLoadChart(){
         </div>
       </div>
     </div>
-  </div>`;
+  </div></details>`;
 }
 
 function renderWeekCard(wi){
@@ -2533,13 +2579,10 @@ function renderBalanceCard(){
   const list=analyzeBalance(plan);
   if(!list.length) return '';
   const top=list.slice(0,3).map(w=>`<li style="margin-bottom:.15rem">${w.text}</li>`).join('');
-  return `<div class="adh-chart" style="margin-bottom:1.25rem;border-color:#38bdf866;background:rgba(56,189,248,.06)">
-    <div style="display:flex;align-items:center;gap:.7rem;flex-wrap:wrap">
-      <div style="font-size:1.3rem">⚖️</div>
-      <div style="flex:1;min-width:220px"><div style="font-size:.85rem;font-weight:700">Equilibrio del piano: ${list.length} punt${list.length===1?'o':'i'} da rivedere</div>
-        <ul style="margin:.3rem 0 0 1rem;padding:0;font-size:.74rem;color:var(--txt2)">${top}</ul></div>
-      <button class="modal-btn save" style="width:auto" onclick="openBalance()">Rivedi e bilancia</button>
-    </div></div>`;
+  const high=list.some(w=>w.sev==='high');
+  return `<details class="fold bal-${high?'high':'mid'}"><summary><span>⚖️ Equilibrio del piano</span><span style="color:${high?'#ef4444':'#f59e0b'}">● ${list.length} punt${list.length===1?'o':'i'} da rivedere</span></summary>
+    <div class="bal-body"><ul style="margin:.2rem 0 .5rem 1rem;padding:0;font-size:.74rem;color:var(--txt2)">${top}</ul>
+      <button class="modal-btn save" style="width:auto;padding:.3rem .8rem;font-size:.75rem" onclick="openBalance()">Rivedi e bilancia</button></div></details>`;
 }
 function openBalance(){
   const p=store[activePid], list=analyzeBalance(plan), pr=proposeBalancedLongs(p);
@@ -2907,7 +2950,9 @@ function openRomaPlan(){
     <div data-rmstep="2">
       <div class="form-grid" style="margin-bottom:.6rem">
         <div><label class="field-label">Più veloce di (s/km)</label>
-          <input class="text-input" id="rmDelta" type="text" inputmode="numeric" value="10" oninput="romaCalc()"></div>
+          <input class="text-input" id="rmDelta" type="text" inputmode="numeric" value="10" oninput="romaSync('d')"></div>
+        <div><label class="field-label">Passo obiettivo Roma (min/km)</label>
+          <input class="text-input" id="rmPace" type="text" value="" placeholder="4:40" oninput="romaSync('p')"></div>
         <div><label class="field-label">Lungo di picco Roma (km)</label>
           <input class="text-input" id="rmPeak" type="text" inputmode="numeric" value="${peak}" oninput="romaCalc()"></div>
       </div>
@@ -2985,7 +3030,20 @@ function romaDiagHtml(){
   const d=romaDiagnosis(p,window._romaSt||{},v), col={ok:'#7fa893',warn:'#c0a672',info:'var(--txt3)'};
   return d.items.map(it=>`<div style="display:flex;gap:.5rem;font-size:.8rem;line-height:1.5;color:var(--txt2);margin-bottom:.5rem"><span style="color:${col[it.t]};flex:none">${it.t==='ok'?'✓':it.t==='warn'?'△':'ⓘ'}</span><span>${it.x}</span></div>`).join('');
 }
+function romaApplySync(){
+  const dEl=el('rmDelta'), pEl=el('rmPace'); if(!dEl||!pEl) return;
+  const keep=dEl.value; dEl.value='0'; const v=romaVals(); dEl.value=keep;
+  if(!v) return;
+  if(window._romaSrc==='p'){
+    const ps=parsePaceToSec(pEl.value);
+    if(ps){ const d=Math.round(v.mp-ps); if(d<0){ dEl.value='0'; pEl.value=fmtPace(Math.round(v.mp)); } else dEl.value=String(d); }
+  } else {
+    const d=num(dEl.value); if(d>=0) pEl.value=fmtPace(Math.round(v.mp-d));
+  }
+}
+function romaSync(src){ window._romaSrc=src; romaCalc(); }
 function romaCalc(){
+  romaApplySync();
   const v=romaVals(), out=el('rmOut');
   { const dg=document.getElementById('rmDiag'); if(dg) dg.innerHTML=romaDiagHtml(); }
   { const b=document.getElementById('rmTplBox'); if(b){ try{ window._romaRec=romeTplRecommend(window._romaSt,v,store[activePid]); if(!window._romaManual){ const ix=ROME_TEMPLATES.findIndex(t=>t.id===window._romaRec.id); if(ix>=0) window._romaTpl=ix; } b.innerHTML=romaTplHtml(); }catch(e){} } }
@@ -3335,10 +3393,9 @@ function renderDashboard(){
   el('dashContent').innerHTML=`
     <h2 style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">Statistiche · ${p.name}</h2>
     <div class="stats-grid">${statCards}</div>
-    <div class="adh-chart">
-      <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.15em;color:var(--txt3)">Aderenza per Settimana</div>
+    <details class="fold"><summary>📈 Aderenza per settimana</summary><div class="adh-chart">
       <div class="adh-chart-bars">${bars}</div>
-    </div>`;
+    </div></details>`;
 }
 
 // ─── HISTORY TAB ───
@@ -3362,13 +3419,13 @@ function paceHrPanel(){
   const eff=a=>avg(a,x=>x.pace*x.hr);     // sec/km × bpm: lower = faster for the same effort
   const gain=(1-eff(last)/eff(first))*100;
   const trend=n<4?'':`<span style="color:${gain>0?'#34d399':'#fbbf24'}">${gain>0?'▲':'▼'} efficienza ${gain>0?'+':''}${gain.toFixed(1)}% (ultimi vs primi allenamenti)</span>`;
-  return `<div class="adh-chart" style="margin-bottom:1.25rem">${head}
+  return `<details class="fold" ontoggle="if(this.open) requestAnimationFrame(drawPaceHrChart)"><summary>📉 Ritmo e frequenza cardiaca nel tempo</summary><div class="adh-chart" style="margin-bottom:0">
     <div style="font-size:.7rem;color:var(--txt3);margin-bottom:.5rem">Se il ritmo migliora mentre la FC resta stabile o scende, la forma aerobica sta crescendo. ${trend}</div>
     <div style="display:flex;gap:1rem;font-size:.72rem;color:var(--txt2);margin-bottom:.5rem">
       <span><span style="display:inline-block;width:14px;height:3px;background:#f5c842;vertical-align:middle;border-radius:2px"></span> Ritmo (min/km, in alto = più veloce)</span>
       <span><span style="display:inline-block;width:14px;height:3px;background:#fb7185;vertical-align:middle;border-radius:2px"></span> FC media (bpm)</span></div>
     <div style="position:relative;height:240px"><canvas id="phChart" style="width:100%;height:100%;display:block"></canvas>
-      <div id="phTip" style="position:absolute;display:none;pointer-events:none;background:#18181d;border:1px solid var(--b2);border-radius:6px;padding:.35rem .55rem;font-size:.72rem;color:var(--txt);white-space:nowrap;z-index:5"></div></div></div>`;
+      <div id="phTip" style="position:absolute;display:none;pointer-events:none;background:#18181d;border:1px solid var(--b2);border-radius:6px;padding:.35rem .55rem;font-size:.72rem;color:var(--txt);white-space:nowrap;z-index:5"></div></div></div></details>`;
 }
 function drawPaceHrChart(){
   const cv=document.getElementById('phChart'); if(!cv||_phPts.length<2) return;
@@ -4048,7 +4105,7 @@ function openSessionEditor(key,wi,day){
           ${variantSelect("modalApplyVariant(this.value);this.value=''",wi,day,cur.type,cur.km)}
           ${customRepHtml('modal',wi,day)}
           <label class="field-label" style="margin-top:.5rem">Descrizione</label>
-          <textarea class="text-input" id="editDesc" rows="2" placeholder="Dettagli allenamento…">${cur.desc}</textarea>
+          <textarea class="text-input" id="editDesc" rows="2" oninput="modalDescKm()" placeholder="Dettagli allenamento…">${cur.desc}</textarea>
         </div>
       </div>
     </div>
@@ -4513,12 +4570,15 @@ function edApplyVariant(wi,day,val){
   const t=variantText(val); if(!t) return;
   const ta=document.getElementById('edDescInput'); if(ta) ta.value=t;
   edSetDesc(wi,day,t);
-  const km=WO_VARIANTS[+val][9]; if(km){ const ki=document.getElementById('edKmInput'); if(ki) ki.value=km; edSetKm(wi,day,km); }
+}
+function modalDescKm(){
+  const t=window._editType||(document.querySelector('.etype-btn.sel')?.getAttribute('onclick').match(/'([^']+)'/)?.[1])||'easy', ta=document.getElementById('editDesc'), ki=document.getElementById('editKm');
+  if(!ta||!ki) return; const dk=descKm({type:t,desc:ta.value}); if(dk!=null) ki.value=String(dk).replace('.',',');
 }
 function modalApplyVariant(val){
   const t=variantText(val); if(!t) return;
   const ta=document.getElementById('editDesc'); if(ta) ta.value=t;
-  const km=WO_VARIANTS[+val][9]; if(km){ const ki=document.getElementById('editKm'); if(ki) ki.value=km; }
+  const dk=descKm({type:'rep',desc:t}), km=dk!=null?dk:WO_VARIANTS[+val][9]; if(km&&(WO_VARIANTS[+val][0]==='Ripetute')){ const ki=document.getElementById('editKm'); if(ki) ki.value=km; }
 }
 // Ripetute personalizzate: N × distanza con recupero → descrizione + km totali
 function customRepParams(){
@@ -4550,10 +4610,10 @@ function customRepApply(mode,wi,day){
   const r=customRepBuild();
   if(mode==='panel'){
     const ta=document.getElementById('edDescInput'); if(ta) ta.value=r.desc.replace(/\\n/g,'\n'); edSetDesc(wi,day,ta.value);
-    const ki=document.getElementById('edKmInput'); if(ki) ki.value=r.km; edSetKm(wi,day,r.km);
+    const dk=descKm({type:'rep',desc:ta.value}); const ki=document.getElementById('edKmInput'); if(ki) ki.value=dk??r.km; edSetKm(wi,day,dk??r.km);
   } else {
     const ta=document.getElementById('editDesc'); if(ta) ta.value=r.desc.replace(/\\n/g,'\n');
-    const ki=document.getElementById('editKm'); if(ki) ki.value=r.km;
+    const dk=descKm({type:'rep',desc:ta.value}); const ki=document.getElementById('editKm'); if(ki) ki.value=dk??r.km;
   }
 }
 function customRepHtml(mode,wi,day){
@@ -4567,7 +4627,11 @@ function customRepHtml(mode,wi,day){
     </div><div id="crpHint" style="font-size:.72rem;color:var(--txt2);margin-top:.3rem"></div></div>`;
 }
 function edSetDesc(wi, day, v) {
-  edApplyToSelection(wi,day,e=>{ e.desc = v; });
+  edApplyToSelection(wi,day,e=>{
+    e.desc = v;
+    const s0=plan[e._wi]&&plan[e._wi].sessions.find(x=>x.day===e._day), t=e.type||(s0&&s0.type);
+    const dk=descKm({type:t,desc:v}); if(dk!=null) e.km=dk;   // i km seguono la descrizione (ripetute)
+  });
 }
 function edSetSpecial(wi, day, v) {
   edApplyToSelection(wi,day,e=>{ e.special = v; });
