@@ -7,22 +7,23 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&family=Inter:wght@300;400;500;600&display=swap');
 :root{
-  --bg:#0a0a0f;--surf:#18181d;--card:#1f1f28;--b1:#2a2a35;--b2:#363645;
-  --accent:#ff5c35;--gold:#f5c842;--teal:#2dd4bf;--purple:#a78bfa;--blue:#38bdf8;
-  --txt:#eef0f4;--txt2:#9498a8;--txt3:#5a5e70;
-  --easy:#34d399;--medio:#fbbf24;--lungo:#fb7185;--rep:#a78bfa;--cross:#38bdf8;
+  --bg:#0e1013;--surf:#15181c;--card:#1b1f24;--b1:#262b32;--b2:#353c46;
+  --accent:#6f9bd1;--gold:#c8ad72;--teal:#6aa8a4;--purple:#9a92b8;--blue:#6f9bd1;
+  --txt:#e4e7eb;--txt2:#99a1ad;--txt3:#667080;
+  --easy:#7fa893;--medio:#c0a672;--lungo:#b27d88;--rep:#9a92b8;--cross:#7f9bb5;
 }
 [data-theme="light"]{
-  --bg:#f4f5f7;--surf:#ffffff;--card:#eef0f4;--b1:#d8dae0;--b2:#c0c3ce;
-  --txt:#1a1b1e;--txt2:#4a4e5e;--txt3:#8a8e9e;
+  --bg:#f5f6f8;--surf:#ffffff;--card:#eef0f3;--b1:#dde0e5;--b2:#c5cad2;
+  --txt:#1c2127;--txt2:#4b5460;--txt3:#7d8693;
+  --accent:#3f6fa8;--gold:#8f7430;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html{scroll-behavior:smooth;}
-body{background:var(--bg);color:var(--txt);font-family:'Inter',sans-serif;font-weight:300;min-height:100vh;transition:background .25s,color .25s;}
+body{background:var(--bg);color:var(--txt);font-family:'Inter',sans-serif;font-weight:400;min-height:100vh;transition:background .25s,color .25s;}
 button{font-family:'Inter',sans-serif;cursor:pointer;}
 input,textarea,select{font-family:'Inter',sans-serif;}
 .mono{font-family:'DM Mono',monospace;}
-.syne{font-family:'Syne',sans-serif;}
+.syne{font-family:'Inter',sans-serif;}
 .hidden{display:none!important;}
 .prule-row{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.4rem;}
 .prule-item{display:flex;align-items:center;gap:.4rem;background:var(--surf);border:1px solid var(--b1);border-radius:7px;padding:.45rem .7rem;flex:1;min-width:90px;}
@@ -42,6 +43,19 @@ input,textarea,select{font-family:'Inter',sans-serif;}
 .wtype-btn{background:var(--surf);border:1px solid var(--b1);border-radius:5px;color:var(--txt2);font-size:.68rem;padding:.28rem .55rem;cursor:pointer;transition:all .15s;}
 .wtype-btn.sel{border-color:var(--tc);color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent);}
 .wtype-btn:hover:not(.sel){border-color:var(--b2);color:var(--txt);}
+/* ── Tema sobrio ── */
+body{-webkit-font-smoothing:antialiased;letter-spacing:.005em;}
+h1,h2,h3,.pname,.modal-header>div>div:first-child{letter-spacing:-.01em;}
+*{box-shadow:none !important;text-shadow:none !important;}
+.modal-overlay{backdrop-filter:none;background:rgba(8,10,12,.72);}
+.profile-card,.new-card,.adh-chart,.weekly-load-chart{border-radius:6px !important;}
+.profile-card:hover{transform:none;border-color:var(--b2);}
+button,.text-input,.ed-input,select,input{border-radius:5px;}
+.tab-btn.active,.wiz-btn.next,.modal-btn.save{background:var(--accent);color:#0e1013;font-weight:600;}
+[data-theme="light"] .tab-btn.active,[data-theme="light"] .wiz-btn.next,[data-theme="light"] .modal-btn.save{color:#fff;}
+.modal-btn.cancel{background:transparent;border:1px solid var(--b2);color:var(--txt2);}
+.modal-btn.cancel:hover{color:var(--txt);border-color:var(--txt3);}
+::-webkit-scrollbar{width:9px;height:9px;}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:5px;}::-webkit-scrollbar-track{background:transparent;}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .fade{animation:fadeUp .3s ease both;}
@@ -56,7 +70,7 @@ input,textarea,select{font-family:'Inter',sans-serif;}
   display:flex;flex-direction:column;align-items:center;gap:.6rem;transition:all .2s;text-align:center;}
 .profile-card:hover{transform:translateY(-2px);}
 .profile-card .avatar{font-size:2.5rem;}
-.profile-card .pname{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;}
+.profile-card .pname{font-family:'Inter',sans-serif;font-size:.95rem;font-weight:700;}
 .profile-card .pgoal{font-family:'DM Mono',monospace;font-size:.8rem;color:var(--txt2);}
 .new-card{background:transparent;border:1.5px dashed var(--b1);border-radius:12px;padding:1.4rem;cursor:pointer;
   display:flex;flex-direction:column;align-items:center;gap:.5rem;color:var(--txt3);transition:border-color .2s;}
@@ -79,14 +93,14 @@ textarea.text-input{resize:vertical;}
 .profile-tiles{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
 .ptile{background:var(--bg);border:1.5px solid var(--b1);border-radius:8px;padding:.85rem;cursor:pointer;
   text-align:left;transition:all .2s;color:var(--txt);}
-.ptile.sel{border-color:var(--accent);background:rgba(255,92,53,.08);}
+.ptile.sel{border-color:var(--accent);background:rgba(111,155,209,.08);}
 .ptile .ti{font-size:1.1rem;margin-bottom:.25rem;}
-.ptile .tn{font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700;}
+.ptile .tn{font-family:'Inter',sans-serif;font-size:.85rem;font-weight:700;}
 .ptile .ts{font-size:.72rem;color:var(--txt2);margin-top:.15rem;}
 .day-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.35rem;}
 .day-btn{padding:.5rem .1rem;border-radius:6px;border:1.5px solid var(--b1);background:var(--bg);
   color:var(--txt2);font-size:11px;font-weight:700;text-align:center;cursor:pointer;transition:all .2s;}
-.day-btn.run-sel{border-color:var(--accent);background:rgba(255,92,53,.12);color:var(--accent);}
+.day-btn.run-sel{border-color:var(--accent);background:rgba(111,155,209,.12);color:var(--accent);}
 .day-btn.cross-sel{border-color:var(--blue);background:rgba(56,189,248,.1);color:var(--blue);}
 .day-btn.disabled{opacity:.3;cursor:not-allowed;}
 .gara-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;}
@@ -108,7 +122,7 @@ textarea.text-input{resize:vertical;}
 .preset-row{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.6rem;}
 .preset-btn{font-family:'DM Mono',monospace;font-size:.8rem;padding:.3rem .7rem;border-radius:4px;
   border:1.5px solid var(--b1);background:var(--card);color:var(--txt2);cursor:pointer;transition:all .2s;}
-.preset-btn.sel{border-color:var(--accent);background:rgba(255,92,53,.12);color:var(--accent);}
+.preset-btn.sel{border-color:var(--accent);background:rgba(111,155,209,.12);color:var(--accent);}
 
 /* ── TOP BAR ── */
 .topbar{position:sticky;top:0;z-index:100;background:rgba(10,10,15,.97);backdrop-filter:blur(14px);
@@ -137,7 +151,7 @@ textarea.text-input{resize:vertical;}
 .athlete-list{display:flex;flex-direction:column;gap:.3rem;}
 .athlete-switch-btn{display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .5rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--txt2);text-align:left;cursor:pointer;transition:all .18s;}
 .athlete-switch-btn:hover{background:rgba(255,255,255,.04);color:var(--txt);}
-.athlete-switch-btn.active{border-color:rgba(255,92,53,.45);background:rgba(255,92,53,.1);color:var(--txt);}
+.athlete-switch-btn.active{border-color:rgba(111,155,209,.45);background:rgba(111,155,209,.1);color:var(--txt);}
 .athlete-switch-icon{font-size:1rem;flex-shrink:0;}
 .athlete-switch-name{font-size:.76rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .athlete-switch-goal{display:block;font-family:'DM Mono',monospace;font-size:.62rem;color:var(--txt3);margin-top:.12rem;}
@@ -213,17 +227,35 @@ textarea.text-input{resize:vertical;}
 .weekly-load-legend span{display:flex;align-items:center;gap:.3rem;font-weight:500;}
 .weekly-load-legend i{width:7px;height:7px;border-radius:50%;display:inline-block;}
 .weekly-load-scroll-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:1rem;}
-.weekly-load-layout{display:grid;grid-template-columns:minmax(320px,1fr) 145px;gap:.75rem;align-items:stretch;min-width:480px;}
-.weekly-load-bars{height:150px;display:grid;grid-template-columns:repeat(14,minmax(22px,1fr));gap:.3rem;align-items:end;}
+.weekly-load-layout{display:grid;grid-template-columns:minmax(0,1fr) 145px;gap:.75rem;align-items:stretch;min-width:0;}
+.weekly-load-bars{height:150px;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:.3rem;align-items:end;}
 .weekly-load-col{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.2rem;flex-shrink:0;}
-.weekly-load-value{font-family:'DM Mono',monospace;font-size:.55rem;color:var(--txt2);white-space:nowrap;}
-.weekly-load-stack{width:100%;max-width:30px;min-width:12px;min-height:3px;border-radius:3px 3px 1px 1px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;transition:height .35s ease;}
+.weekly-load-value{font-family:'DM Mono',monospace;font-size:clamp(.42rem,1.1vw,.55rem);color:var(--txt2);white-space:nowrap;}
+.weekly-load-stack{width:100%;max-width:30px;min-width:6px;min-height:3px;border-radius:3px 3px 1px 1px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;transition:height .35s ease;}
 .weekly-load-segment{width:100%;min-height:2px;transition:height .35s ease;}
 .weekly-load-segment:first-child{border-radius:3px 3px 0 0;}
-.weekly-load-label{font-family:'DM Mono',monospace;font-size:.55rem;color:var(--txt3);}
+.weekly-load-label{font-family:'DM Mono',monospace;font-size:clamp(.42rem,1.1vw,.55rem);color:var(--txt3);}
+/* ── Grafico carico settimanale: look sobrio ── */
+.weekly-load-chart{background:var(--surf);border:1px solid var(--b1);border-radius:6px;padding:.9rem 1.1rem 1rem;}
+.weekly-load-title{font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:none;color:var(--txt);}
+.weekly-load-title span{font-weight:400;color:var(--txt3);margin-left:.5rem;}
+.weekly-load-scroll-wrap{margin-top:.8rem;}
+.weekly-load-bars{border-bottom:1px solid var(--b2);padding:0 .25rem;gap:.45rem;}
+.weekly-load-stack{border-radius:2px 2px 0 0;max-width:26px;gap:1px;}
+.weekly-load-segment{border-radius:0 !important;}
+.weekly-load-value{color:var(--txt3);font-weight:500;}
+.weekly-load-label{color:var(--txt3);margin-top:.15rem;}
+.weekly-load-filter-panel{border-left:1px solid var(--b1);gap:.15rem;}
+.weekly-load-filter-title{font-size:.62rem;letter-spacing:.08em;margin-bottom:.35rem;}
+.weekly-load-filter-btn{border:none;background:transparent;border-radius:3px;padding:.28rem .35rem;color:var(--txt3);}
+.weekly-load-filter-btn:hover{background:var(--bg);color:var(--txt);border:none;}
+.weekly-load-filter-btn.active{border:none;background:transparent;color:var(--txt);font-weight:600;}
+.weekly-load-filter-btn:not(.active) .weekly-load-filter-dot{opacity:.25;}
+.weekly-load-filter-dot{width:9px;height:9px;border-radius:2px;}
+.weekly-load-reset{border:none;background:transparent;text-align:left;padding:.4rem .35rem 0;color:var(--txt3);text-decoration:underline;text-underline-offset:2px;}
 @media(max-width:760px){
   .weekly-load-scroll-wrap{margin-top:.65rem;}
-  .weekly-load-layout{min-width:520px;}
+  .weekly-load-layout{min-width:0;}
   .weekly-load-bars{height:120px;gap:.22rem;}
   .weekly-load-value{font-size:.48rem;}
   .weekly-load-label{font-size:.48rem;}
@@ -234,18 +266,18 @@ textarea.text-input{resize:vertical;}
 }
 .phase-hdr{display:flex;align-items:baseline;gap:.75rem;padding-bottom:.5rem;border-bottom:1px solid var(--b1);margin:2rem 0 .75rem;}
 .phase-badge{font-size:.65rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
-  color:var(--accent);background:rgba(255,92,53,.1);padding:.18rem .55rem;border-radius:4px;}
-.phase-name{font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:700;}
+  color:var(--accent);background:rgba(111,155,209,.1);padding:.18rem .55rem;border-radius:4px;}
+.phase-name{font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700;}
 
 .week-card{background:var(--surf);border:1px solid var(--b1);border-radius:8px;margin-bottom:.5rem;overflow:hidden;transition:border-color .2s;}
-.week-card.current-week{border-color:rgba(255,92,53,.5);box-shadow:0 0 0 1px rgba(255,92,53,.15);}
+.week-card.current-week{border-color:rgba(111,155,209,.5);box-shadow:0 0 0 1px rgba(111,155,209,.15);}
 .week-card.peak-week{border-color:rgba(245,200,66,.25);}
 .week-card.rest-week{border-color:rgba(52,211,153,.2);}
 .week-hdr{display:flex;align-items:center;gap:.85rem;padding:.7rem 1rem;
   background:rgba(255,255,255,.02);cursor:pointer;user-select:none;border-bottom:1px solid transparent;}
 .week-hdr.open{border-bottom-color:var(--b1);}
 .week-n{font-family:'DM Mono',monospace;font-size:1.1rem;font-weight:500;color:var(--accent);min-width:2.5rem;}
-.week-badge{font-size:9px;color:var(--accent);border:1px solid rgba(255,92,53,.4);
+.week-badge{font-size:9px;color:var(--accent);border:1px solid rgba(111,155,209,.4);
   border-radius:20px;padding:.1rem .4rem;letter-spacing:.1em;white-space:nowrap;}
 .week-dates{font-size:.72rem;color:var(--txt3);flex:1;}
 .adh-dots{display:flex;gap:3px;align-items:center;}
@@ -254,7 +286,7 @@ textarea.text-input{resize:vertical;}
 .wtag{font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.15rem .5rem;border-radius:20px;}
 .wtag-c{background:rgba(251,191,36,.1);color:var(--medio);}
 .wtag-r{background:rgba(52,211,153,.1);color:var(--easy);}
-.wtag-g{background:rgba(255,92,53,.1);color:var(--lungo);}
+.wtag-g{background:rgba(111,155,209,.1);color:var(--lungo);}
 .wtag-p{background:rgba(245,200,66,.1);color:var(--gold);}
 .chevron{color:var(--txt3);font-size:.8rem;transition:transform .2s;}
 .chevron.open{transform:rotate(180deg);}
@@ -269,7 +301,7 @@ textarea.text-input{resize:vertical;}
 .s-date{font-family:'DM Mono',monospace;font-size:.62rem;font-weight:400;letter-spacing:0;color:var(--txt3);opacity:.7;}
 .s-type{display:flex;align-items:center;gap:.28rem;margin-bottom:.3rem;}
 .s-type-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
-.s-type-lbl{font-family:'Syne',sans-serif;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;}
+.s-type-lbl{font-family:'Inter',sans-serif;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;}
 .s-km{font-family:'DM Mono',monospace;font-size:1.15rem;color:var(--txt);line-height:1;margin-bottom:.22rem;}
 .s-cross-dur{font-family:'DM Mono',monospace;font-size:1.15rem;color:var(--cross);line-height:1;margin-bottom:.22rem;}
 .s-desc{font-size:.71rem;color:var(--txt2);line-height:1.42;margin-bottom:.28rem;}
@@ -295,7 +327,7 @@ textarea.text-input{resize:vertical;}
 .feel-row{display:flex;gap:.4rem;}
 .feel-btn{flex:1;padding:.5rem;border-radius:6px;border:1.5px solid var(--b1);
   background:var(--bg);font-size:1.1rem;cursor:pointer;text-align:center;transition:all .2s;}
-.feel-btn.sel{border-color:var(--accent);background:rgba(255,92,53,.12);}
+.feel-btn.sel{border-color:var(--accent);background:rgba(111,155,209,.12);}
 .modal-actions{display:flex;gap:.6rem;margin-top:1.25rem;}
 .modal-btn{flex:1;padding:.7rem;border-radius:8px;font-size:14px;font-weight:600;border:none;transition:all .2s;}
 .modal-btn.cancel{background:var(--card);color:var(--txt2);border:1.5px solid var(--b1);}
@@ -335,14 +367,14 @@ textarea.text-input{resize:vertical;}
 
 /* ── PACE TABLE ── */
 .pace-table-wrap{background:var(--surf);border:1px solid var(--b1);border-radius:8px;overflow:hidden;margin-top:1.5rem;overflow-x:auto;}
-.pace-table-hdr{padding:.75rem 1.25rem;background:rgba(255,92,53,.08);border-bottom:1px solid var(--b1);
-  font-family:'Syne',sans-serif;font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);}
+.pace-table-hdr{padding:.75rem 1.25rem;background:rgba(111,155,209,.08);border-bottom:1px solid var(--b1);
+  font-family:'Inter',sans-serif;font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);}
 table.ptable{width:100%;border-collapse:collapse;font-size:.82rem;}
 table.ptable{min-width:420px;}table.ptable th{padding:.5rem .7rem;text-align:left;font-size:.62rem;font-weight:600;
   letter-spacing:.12em;text-transform:uppercase;color:var(--txt3);border-bottom:1px solid var(--b1);}
 table.ptable td{padding:.5rem .7rem;border-bottom:1px solid rgba(42,42,53,.5);vertical-align:middle;white-space:nowrap;}
 table.ptable tr:last-child td{border-bottom:none;}
-.pname{display:flex;align-items:center;gap:.5rem;font-family:'Syne',sans-serif;font-weight:700;font-size:.75rem;text-transform:uppercase;white-space:normal;}
+.pname{display:flex;align-items:center;gap:.5rem;font-family:'Inter',sans-serif;font-weight:700;font-size:.75rem;text-transform:uppercase;white-space:normal;}
 .ptable-note{font-size:.7rem;color:var(--txt2);white-space:normal;min-width:120px;}
 .ptable-arrow{color:var(--txt3);font-size:1rem;transition:transform .2s;text-align:center;width:18px;}
 .ptable-main-row:hover{background:color-mix(in srgb,var(--accent) 4%,transparent);}
@@ -357,7 +389,7 @@ table.ptable tr:last-child td{border-bottom:none;}
 .editor-type-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem;}
 .etype-btn{padding:.45rem .2rem;border-radius:6px;border:1.5px solid var(--b1);background:var(--bg);
   font-size:.7rem;font-weight:700;text-transform:uppercase;text-align:center;cursor:pointer;transition:all .2s;color:var(--txt2);}
-.etype-btn.sel{border-color:var(--accent);background:rgba(255,92,53,.1);color:var(--accent);}
+.etype-btn.sel{border-color:var(--accent);background:rgba(111,155,209,.1);color:var(--accent);}
 .editor-row{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.7rem;}
 .editor-row.single{grid-template-columns:1fr;}
 .unsaved-badge{display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;
@@ -395,7 +427,7 @@ table.ptable tr:last-child td{border-bottom:none;}
 #scr-editor.visible{display:flex;}
 .editor-topbar{display:flex;align-items:center;gap:.85rem;padding:.6rem 1rem;
   background:var(--surf);border-bottom:1px solid var(--b1);flex-shrink:0;flex-wrap:wrap;}
-.editor-topbar-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;flex:1;}
+.editor-topbar-title{font-family:'Inter',sans-serif;font-weight:800;font-size:1rem;flex:1;}
 .editor-topbar-hint{font-size:.72rem;color:var(--txt3);}
 .ed-btn{padding:.4rem .9rem;border-radius:6px;font-size:.8rem;font-weight:600;
   border:1.5px solid var(--b1);background:var(--card);color:var(--txt2);cursor:pointer;transition:all .2s;}
@@ -461,7 +493,7 @@ table.ptable tr:last-child td{border-bottom:none;}
 .garmin-panel-hdr{display:flex;align-items:center;gap:.75rem;padding:.85rem 1.25rem;
   background:rgba(0,112,193,.1);border-bottom:1px solid var(--b1);}
 .garmin-logo{font-size:1.1rem;}
-.garmin-hdr-title{font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700;
+.garmin-hdr-title{font-family:'Inter',sans-serif;font-size:.85rem;font-weight:700;
   letter-spacing:.08em;text-transform:uppercase;color:#38bdf8;}
 .garmin-hdr-sub{font-size:.72rem;color:var(--txt3);margin-left:auto;}
 .garmin-body{padding:1rem 1.25rem;}
@@ -471,7 +503,7 @@ table.ptable tr:last-child td{border-bottom:none;}
   border:1px solid var(--b1);background:var(--card);color:var(--txt2);cursor:pointer;transition:all .2s;}
 .gw-btn:hover{border-color:var(--b2);color:var(--txt);}
 .gw-btn.sel{border-color:var(--blue);background:rgba(56,189,248,.1);color:var(--blue);}
-.gw-btn.all{border-color:var(--accent);color:var(--accent);background:rgba(255,92,53,.08);}
+.gw-btn.all{border-color:var(--accent);color:var(--accent);background:rgba(111,155,209,.08);}
 .garmin-export-row{display:flex;gap:.6rem;flex-wrap:wrap;}
 .garmin-export-btn{display:flex;align-items:center;gap:.5rem;padding:.55rem 1rem;border-radius:6px;
   border:none;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s;}
@@ -505,7 +537,7 @@ table.ptable tr:last-child td{border-bottom:none;}
   color:var(--txt3);font-size:.82rem;text-align:center;padding:2rem;gap:.5rem;}
 .ed-panel-empty-icon{font-size:2rem;}
 .ed-panel-content{padding:1rem;display:flex;flex-direction:column;gap:.85rem;}
-.ed-panel-hdr{font-family:'Syne',sans-serif;font-weight:800;font-size:.95rem;
+.ed-panel-hdr{font-family:'Inter',sans-serif;font-weight:800;font-size:.95rem;
   padding:.85rem 1rem .5rem;border-bottom:1px solid var(--b1);}
 .ed-panel-hdr small{display:block;font-family:'Inter',sans-serif;font-size:.68rem;font-weight:400;color:var(--txt3);margin-top:.15rem;}
 .ed-field label{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--txt3);display:block;margin-bottom:.3rem;}
@@ -714,7 +746,7 @@ textarea.ed-input{resize:vertical;font-size:.78rem;}
 .pr-footer       { margin-top: 6mm; border-top: .5pt solid #eee; padding-top: 2mm;
                    font-size: 6.5pt; color: #aaa; text-align: center; }
 .ms-card{background:var(--surf);border:1px solid var(--b1);border-radius:12px;padding:1.1rem 1.2rem;margin-bottom:1rem}
-.ms-h{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;margin-bottom:.6rem}
+.ms-h{font-family:'Inter',sans-serif;font-weight:700;font-size:1rem;margin-bottom:.6rem}
 .ms-row{display:flex;gap:.7rem;flex-wrap:wrap;align-items:flex-end}
 .ms-row label{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--txt3);display:block;margin-bottom:.25rem}
 .ms-in{background:var(--bg);border:1.5px solid var(--b1);border-radius:6px;padding:.45rem .7rem;color:var(--txt);font-size:.82rem;outline:none}
@@ -751,8 +783,10 @@ textarea.ed-input{resize:vertical;font-size:.78rem;}
 .ms-cdb span{font-size:.6rem;text-transform:uppercase;letter-spacing:.1em;color:var(--txt3)}
 .ms-cdn{font-size:.78rem;color:var(--txt2)}
 .plan-dragging{opacity:.4;}
-.plan-drop-target{outline:2px dashed var(--accent);outline-offset:-3px;background:rgba(255,92,53,.08)!important;}
+.plan-drop-target{outline:2px dashed var(--accent);outline-offset:-3px;background:rgba(111,155,209,.08)!important;}
 .session[draggable=true],.rest-cell[draggable=true]{cursor:grab;}
+.s-addons{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.35rem;}
+.s-addon{font-size:.62rem;padding:.12rem .4rem;border-radius:10px;border:1px solid #38bdf855;color:#38bdf8;background:#38bdf814;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -768,7 +802,7 @@ textarea.ed-input{resize:vertical;font-size:.78rem;}
 <!-- ════ SCREENS ════ -->
 <!-- ════ LOADING ════ -->
 <div id="scr-loading" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;background:var(--bg);z-index:9999;">
-  <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--txt)">Maratona Firenze</div>
+  <div style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;color:var(--txt)">Maratona Firenze</div>
   <div style="width:36px;height:36px;border:3px solid var(--b1);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;"></div>
   <div id="loading-msg" style="font-size:.72rem;color:var(--txt3);font-family:'DM Mono',monospace;">connessione a Firebase...</div>
 </div>
@@ -834,26 +868,45 @@ textarea.ed-input{resize:vertical;font-size:.78rem;}
 // ═══════════════════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════════════════
-const START = new Date(2026,7,24);
+const FLORENCE_START = new Date(2026,7,24);   // Mon 24 Aug 2026 → Florence 29 Nov 2026
+const ROME_START     = new Date(2026,10,30);  // Mon 30 Nov 2026 → Rome 14 Mar 2027
+let START = FLORENCE_START, PLAN_KIND='florence', PLAN_N=14, PLAN_RACE='Firenze';
+function parseISODate(str){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(str||''); return m?new Date(+m[1],+m[2]-1,+m[3]):null; }
+// Each athlete profile carries its own plan kind; call this whenever the active athlete changes
+function setPlanContext(p){
+  const rome=!!p&&p.planKind==='rome';
+  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?15:14; PLAN_RACE=rome?'Roma':'Firenze';
+  START=(p&&parseISODate(p.startDate))||(rome?ROME_START:FLORENCE_START);
+}
+function phaseDefs(){
+  return PLAN_KIND==='rome' ? [
+    {name:'Recupero & Ripresa',badge:'Fase 1',weeks:[0,1,2]},
+    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:[3,4,5,6,7,8]},
+    {name:'Picco & Taper',    badge:'Fase 3',weeks:[9,10,11,12,13,14]}]
+  : [
+    {name:'Base Aerobica',    badge:'Fase 1',weeks:[0,1,2,3]},
+    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:[4,5,6,7,8]},
+    {name:'Picco & Taper',    badge:'Fase 3',weeks:[9,10,11,12,13]}];
+}
 const DAYS_S = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const DAYS_L = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 const FEEL   = ['😖','😣','😐','😊','🔥'];
 
 const PROFILES_DEF = {
-  beginner:    {icon:'🌱', name:'Principiante', runs:3, peakLong:28, color:'#34d399', defaultGoal:270},
+  beginner:    {icon:'🌱', name:'Principiante', runs:3, peakLong:28, color:'#7fa893', defaultGoal:270},
   intermediate:{icon:'🏃', name:'Intermedio',   runs:4, peakLong:35, color:'#38bdf8', defaultGoal:210},
-  advanced:    {icon:'⚡', name:'Avanzato',      runs:5, peakLong:38, color:'#a78bfa', defaultGoal:195},
+  advanced:    {icon:'⚡', name:'Avanzato',      runs:5, peakLong:38, color:'#9a92b8', defaultGoal:195},
   elite:       {icon:'🏅', name:'Agonista',      runs:6, peakLong:42, color:'#f5c842', defaultGoal:175},
 };
 const SESS_META = {
-  easy: {label:'Facile',    color:'#34d399'},
-  rep:  {label:'Ripetute',  color:'#a78bfa'},
-  medio:{label:'Medio',     color:'#fbbf24'},
-  lungo:{label:'Lungo',     color:'#fb7185'},
-  cross:{label:'Cross',     color:'#38bdf8'},
+  easy: {label:'Facile',    color:'#7fa893'},
+  rep:  {label:'Ripetute',  color:'#9a92b8'},
+  medio:{label:'Medio',     color:'#c0a672'},
+  lungo:{label:'Lungo',     color:'#b27d88'},
+  cross:{label:'Cross',     color:'#7f9bb5'},
   rest: {label:'Riposo',    color:'#2a2a35'},
-  race: {label:'GARA 🏆',   color:'#ff5c35'},
-  test: {label:'Mezza Test',color:'#2dd4bf'},
+  race: {label:'GARA 🏆',   color:'#c07a6c'},
+  test: {label:'Mezza Test',color:'#6aa8a4'},
 };
 const TARGET_PRESETS = [
   {l:'3:00',m:180},{l:'3:15',m:195},{l:'3:20',m:200},{l:'3:30',m:210},
@@ -902,15 +955,27 @@ function loadStore() {
   return st;
 }
 
+let _saveVer = 0, _pendingStore = null;
 function saveStore(s) {
-  try { localStorage.setItem('mfv3', JSON.stringify(s)); } catch {}
+  // salvataggio locale immediato + marcatore "da sincronizzare" finché Firebase non conferma la scrittura
+  try { localStorage.setItem('mfv3', JSON.stringify(s)); localStorage.setItem('mfv3_dirty','1'); } catch {}
+  _pendingStore = s; _saveVer++;
   if (!_fbInitialized) return;
   clearTimeout(_saveTimeout);
-  _saveTimeout = setTimeout(() => {
-    const { ref, set } = _dbRef;
-    set(ref(_db, 'athletes'), s).catch(e => console.warn('Firebase write error:', e));
-  }, 600);
+  _saveTimeout = setTimeout(fbFlush, 250);
 }
+function fbFlush() {
+  if (!_fbInitialized || !_dbRef || !_pendingStore) return;
+  clearTimeout(_saveTimeout); _saveTimeout = null;
+  const { ref, set } = _dbRef, ver = _saveVer, snap = _pendingStore;
+  return set(ref(_db, 'athletes'), snap)
+    .then(() => { if (ver === _saveVer) { try { localStorage.removeItem('mfv3_dirty'); } catch {} } })
+    .catch(e => console.warn('Firebase write error:', e));
+}
+// Prima di chiudere/ricaricare: invia subito le modifiche in attesa
+window.addEventListener('beforeunload', () => { if (_saveTimeout) fbFlush(); });
+window.addEventListener('pagehide', () => { if (_saveTimeout) fbFlush(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _saveTimeout) fbFlush(); });
 
 async function syncFromFirebase() {
   // Timeout di sicurezza: se Firebase non risponde in 5s, mostra i dati locali
@@ -928,7 +993,13 @@ async function syncFromFirebase() {
   onValue(ref(_db, 'athletes'), (snapshot) => {
     clearTimeout(fallbackTimer);
     const data = snapshot.val();
-    if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+    let dirty = false; try { dirty = localStorage.getItem('mfv3_dirty') === '1'; } catch {}
+    if (firstLoad && dirty) {
+      // modifiche locali non ancora arrivate su Firebase (es. refresh subito dopo aver creato un piano):
+      // tengo i dati locali, aggiungo quelli remoti mancanti e rimando tutto su Firebase
+      store = Object.assign({}, (data && typeof data === 'object') ? data : {}, store);
+      saveStore(store);
+    } else if (data && typeof data === 'object' && Object.keys(data).length > 0) {
       store = data;
       try { localStorage.setItem('mfv3', JSON.stringify(store)); } catch {}
     }
@@ -949,7 +1020,8 @@ async function syncFromFirebase() {
           garaTestWeek: p.garaTestWeek ?? 8,
           garaTestDay: p.garaTestDay ?? 6,
           dayTypes: p.dayTypes || {},
-          planRules: p.planRules || {}
+          planRules: p.planRules || {},
+          planKind: p.planKind, startDate: p.startDate
         });
         zones = calcZones(p.goalMin || 210);
         applySessionEdits();
@@ -993,12 +1065,12 @@ function fmtD(d){return `${d.getDate()}/${d.getMonth()+1}`;}
 function fmtGoal(t){const h=Math.floor(t/60),m=t%60;return `${h}:${m.toString().padStart(2,'0')}`;}
 function fmtPace(s){const m=Math.floor(s/60),sec=s%60;return `${m}:${sec.toString().padStart(2,'0')}`;}
 function today(){return new Date().toISOString().split('T')[0];}
-function weekLabel(wi){
-  const s=addDays(START,wi*7),e=addDays(START,wi*7+6);
+function weekLabel(wi,from){
+  const b=from||START, s=addDays(b,wi*7),e=addDays(b,wi*7+6);
   return `${fmtD(s)}–${fmtD(e)}`;
 }
 function currentWeekIdx(){
-  return Math.min(Math.max(Math.floor((new Date()-START)/(7*864e5)),0),13);
+  return Math.min(Math.max(Math.floor((new Date()-START)/(7*864e5)),0),PLAN_N-1);
 }
 function calcZones(g){
   const mp=Math.round(g*60/42.195);
@@ -1021,37 +1093,67 @@ function hide(id){el(id).classList.add('hidden');}
 // ═══════════════════════════════════════════════════════════════
 // PLAN ENGINE
 // ═══════════════════════════════════════════════════════════════
+// Rome plan (15 weeks, 30 Nov → 14 Mar): 2 recovery weeks after Florence, quick rebuild, peak long run, half test, taper
+function romeLongKm(peak){
+  const base=[8,10,16,18,22,16,24,28,20,32,22,21,22,16,5], f=(peak||32)/32;
+  return base.map((v,i)=>(i>=2&&i<=12)?Math.max(8,Math.round(v*f)):v).map((v,i)=>i===9?(peak||32):v);
+}
+function romeRecovery(r,n){
+  const pool=[
+    [{type:'easy',km:5,desc:'Recupero post maratona: 30–35\' molto facile, ritmo istintivo.',zone:'easy'},
+     {type:'easy',km:6,desc:'Corsa rigenerante. Nessuna intensità.',zone:'easy'},
+     {type:'easy',km:5,desc:'Facile, FC bassa. Se le gambe sono pesanti, accorcia.',zone:'easy'},
+     {type:'easy',km:8,desc:'Uscita più lunga ma tranquilla, passo conversazione.',zone:'easy'},
+     {type:'easy',km:4,desc:'Scioglimento leggero.',zone:'easy'},{type:'easy',km:4,desc:'Scioglimento leggero.',zone:'easy'}],
+    [{type:'easy',km:6,desc:'Corsa facile, FC bassa.',zone:'easy'},
+     {type:'easy',km:8,desc:'Facile + 4 allunghi di 15" a fine corsa.',zone:'easy'},
+     {type:'easy',km:6,desc:'Corsa sciolta.',zone:'easy'},
+     {type:'lungo',km:10,desc:'Lungo corto e facile: riprendi il ritmo senza stress.',zone:'longEasy'},
+     {type:'easy',km:5,desc:'Scioglimento leggero.',zone:'easy'},{type:'easy',km:5,desc:'Scioglimento leggero.',zone:'easy'}],
+    [{type:'easy',km:8,desc:'Corsa facile di ripresa.',zone:'easy'},
+     {type:'rep',km:9,desc:'2 km risc. + 8×(1\' vivace / 1\' facile) + 2 km def. Fartlek leggero.',zone:'rep'},
+     {type:'easy',km:7,desc:'Facile + 4 allunghi.',zone:'easy'},
+     {type:'lungo',km:16,desc:'Lungo aerobico continuo. Riprendi i carichi senza forzare.',zone:'longEasy'},
+     {type:'easy',km:6,desc:'Corsa sciolta.',zone:'easy'},{type:'easy',km:6,desc:'Corsa sciolta.',zone:'easy'}]];
+  return pool[r].slice(0,n);
+}
 function buildPlan(cfg){
-  const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={}}=cfg;
+  const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null}=cfg;
+  const rome=planKind==='rome', N=rome?15:14;
+  const start=parseISODate(startDate)||(rome?ROME_START:FLORENCE_START);
   const _pr=planRules;
   const prof=PROFILES_DEF[profileKey];
   const z=calcZones(goalMin);
-  const BASE_LONG=(_pr.longKm&&_pr.longKm.length===14)?[..._pr.longKm]:[20,21,24,17,26,28,30,16,21,prof.peakLong,23,17,10,5];
-  if(garaTestWeek!==null) BASE_LONG[garaTestWeek]=21;
+  const defLong=rome?romeLongKm(prof.peakLong):[20,21,24,17,26,28,30,16,21,prof.peakLong,23,17,10,5];
+  const BASE_LONG=(_pr.longKm&&_pr.longKm.length===N)?[..._pr.longKm]:defLong;
+  if(garaTestWeek!==null&&garaTestWeek!==undefined&&BASE_LONG[garaTestWeek]!==undefined) BASE_LONG[garaTestWeek]=21;
+  const RESTS=rome?[5,8,10,13]:[3,7,11,12];
   const weeks=[];
-  for(let wi=0;wi<14;wi++){
-    const isPeak=wi===9, isRest=[3,7,11,12].includes(wi),
-          isGara=garaTestWeek!==null&&wi===garaTestWeek, isRace=wi===13;
-    const phase=wi<4?0:wi<9?1:2;
+  for(let wi=0;wi<N;wi++){
+    const isPeak=wi===9, isRest=RESTS.includes(wi),
+          isGara=garaTestWeek!==null&&garaTestWeek!==undefined&&wi===garaTestWeek, isRace=wi===N-1;
+    const recov=rome&&wi<3;
+    const phase=rome?(wi<3?0:wi<9?1:2):(wi<4?0:wi<9?1:2);
     const longKm=BASE_LONG[wi];
     const rd=[...runDays].sort((a,b)=>a-b);
     const specialDay=isRace?raceDay:garaTestDay;
     const specialIndex=rd.indexOf(specialDay);
-    const assigns=assignSessions(wi,rd.length,longKm,phase,isRest,isPeak,isGara,isRace,z,specialIndex>=0?specialIndex:rd.length-1,rd,dayTypes,_pr);
+    const assigns=recov?romeRecovery(wi,rd.length)
+      :assignSessions(wi,rd.length,longKm,phase,isRest,isPeak,isGara,isRace,z,specialIndex>=0?specialIndex:rd.length-1,rd,dayTypes,_pr);
     const sessions=[];
     for(let day=0;day<7;day++){
       if(rd.includes(day)){
         sessions.push({day,dayName:DAYS_L[day],...assigns[rd.indexOf(day)]});
       } else if(day===crossDay){
-        sessions.push({day,dayName:DAYS_L[day],type:'cross',dur:isRest?40:isPeak?65:55,
+        sessions.push({day,dayName:DAYS_L[day],type:'cross',dur:(isRest||recov)?40:isPeak?65:55,
           desc:'Bici, nuoto o ellittica a intensità moderata.',pace:'FC 65–78%'});
       } else {
         sessions.push({day,dayName:DAYS_L[day],type:'rest'});
       }
     }
     const runKm=sessions.filter(s=>s.km).reduce((a,s)=>a+(s.km||0),0);
-    const tag=isRace?'race':isGara?'gara':isPeak?'picco':isRest?'scarico':'carico';
-    weeks.push({wi,label:`W${wi+1}`,dateRange:weekLabel(wi),sessions,runKm:Math.round(runKm),tag,isPeak,isRest});
+    const tag=isRace?'race':isGara?'gara':isPeak?'picco':(isRest||(rome&&wi<2))?'scarico':'carico';
+    weeks.push({wi,label:`W${wi+1}`,dateRange:weekLabel(wi,start),sessions,runKm:Math.round(runKm),tag,isPeak,isRest:isRest||(rome&&wi<2)});
   }
   return weeks;
 }
@@ -1059,7 +1161,7 @@ function buildPlan(cfg){
 function assignSessions(wi,n,longKm,phase,isRest,isPeak,isGara,isRace,z,specialIndex,rd=[],dayTypes={},planRules={}){
   if(isRace) {
     const raceSessions = [
-    {type:'easy',km:8,  desc:'Corsa rilassata. Visualizza il percorso di Firenze.',zone:'easy'},
+    {type:'easy',km:8,  desc:`Corsa rilassata. Visualizza il percorso di ${PLAN_RACE}.`,zone:'easy'},
     {type:'rep', km:7,  desc:'20\' facile + 3×200m al ritmo gara + def.',zone:'rep'},
     {type:'easy',km:5,  desc:'20\' sciolta + 4 allunghi. Riposa sabato.',zone:'easy'},
     {type:'race',km:42.195,desc:'Parti 5–8" lento nei primi 5 km. Dal km 30 dai tutto!',zone:'race'},
@@ -1124,6 +1226,11 @@ function assignSessions(wi,n,longKm,phase,isRest,isPeak,isGara,isRace,z,specialI
 
 // ═══════════════════════════════════════════════════════════════
 // APP STATE
+// Avviso prima di ricaricare/chiudere la pagina (refresh, F5, back, chiusura scheda)
+window.addEventListener('beforeunload',function(e){
+  try{ if(localStorage.getItem('mf_noLeaveWarn')==='1') return; }catch(_){}
+  e.preventDefault(); e.returnValue='Vuoi davvero uscire o ricaricare la pagina?'; return e.returnValue;
+});
 // ═══════════════════════════════════════════════════════════════
 let store={}, activePid=null, plan=[], zones={}, expandedWeek=-1, activeTab='plan';
 let wizStep=0, wizCfg={name:'',profileKey:'intermediate',goalMin:210,runDays:[0,2,4,6],crossDay:1,garaTestWeek:8,garaTestDay:6,dayTypes:{0:'easy',2:'medio',4:'lungo',6:'rep'},planRules:{longKm:[20,21,24,17,26,28,30,16,21,35,23,17,10,5],kmEasy:10,kmMedio:14,kmRep:13}};
@@ -1139,14 +1246,14 @@ function renderProfiles(){
   scr.innerHTML=`
     <div style="margin-bottom:2rem;text-align:center">
       <div style="font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:.6rem">FIRENZE · 29 NOVEMBRE 2026</div>
-      <h1 style="font-family:'Syne',sans-serif;font-size:clamp(2rem,6vw,3.5rem);font-weight:800;line-height:1.05;margin-bottom:.4rem">Chi sta correndo?</h1>
+      <h1 style="font-family:'Inter',sans-serif;font-size:clamp(2rem,6vw,3.5rem);font-weight:800;line-height:1.05;margin-bottom:.4rem">Chi sta correndo?</h1>
       <p style="color:var(--txt3);font-size:.9rem">Seleziona il tuo profilo o creane uno nuovo</p>
     </div>
     <div class="profiles-grid">
       ${entries.map(([pid,p])=>{
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
         const allS=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{}})
+          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate})
           .flatMap(w=>w.sessions).filter(s=>s.type!=='rest');
         const done=Object.keys(p.log||{}).length;
         const pct=allS.length?Math.round(done/allS.length*100):0;
@@ -1196,6 +1303,7 @@ function buildRing(pct,r,stroke,color,label){
 // WIZARD
 // ═══════════════════════════════════════════════════════════════
 function startWizard(){
+  setPlanContext(null);
   wizStep=0;
   wizCfg={name:'',profileKey:'intermediate',goalMin:210,runDays:[0,2,4,6],crossDay:1,garaTestWeek:8,garaTestDay:6,dayTypes:{0:'easy',2:'medio',4:'lungo',6:'rep'},planRules:{longKm:[20,21,24,17,26,28,30,16,21,35,23,17,10,5],kmEasy:10,kmMedio:14,kmRep:13}};
   hide('scr-profiles');
@@ -1240,10 +1348,10 @@ function renderWizStep(){
     }).join('');
     const presets=TARGET_PRESETS.map(t=>`<button class="preset-btn ${wizCfg.goalMin===t.m?'sel':''}" onclick="wSetGoal(${t.m})">${t.l}</button>`).join('');
     const RUN_TYPES=[
-      {type:'easy',  label:'Facile',  color:'#34d399'},
-      {type:'medio', label:'Medio',   color:'#fbbf24'},
-      {type:'lungo', label:'Lungo',   color:'#fb7185'},
-      {type:'rep',   label:'Ripetute',color:'#a78bfa'},
+      {type:'easy',  label:'Facile',  color:'#7fa893'},
+      {type:'medio', label:'Medio',   color:'#c0a672'},
+      {type:'lungo', label:'Lungo',   color:'#b27d88'},
+      {type:'rep',   label:'Ripetute',color:'#9a92b8'},
     ];
     const dayTypesRows = wizCfg.runDays.sort((a,b)=>a-b).map(i => {
       const typeBtns = RUN_TYPES.map(rt => {
@@ -1279,13 +1387,14 @@ function renderWizStep(){
 
   if(wizStep===2){
     const pr=wizCfg.planRules||{};
-    const longVals=pr.longKm||[20,21,24,17,26,28,30,16,21,35,23,17,10,5];
-    const REST_WEEKS=[3,7,11,12];
+    const romeW=wizCfg.planKind==='rome', LAST=romeW?14:13;
+    const longVals=(pr.longKm&&pr.longKm.length===(LAST+1))?pr.longKm:(romeW?romeLongKm(PROFILES_DEF[wizCfg.profileKey].peakLong):[20,21,24,17,26,28,30,16,21,35,23,17,10,5]);
+    const REST_WEEKS=romeW?[5,8,10,13]:[3,7,11,12];
     const longInputs=longVals.map((km,wi)=>{
-      const tag=REST_WEEKS.includes(wi)?'scarico':wi===9?'picco':wi===13?'gara':'';
-      const color=wi===9?'var(--gold)':REST_WEEKS.includes(wi)?'var(--txt3)':wi===13?'var(--accent)':'var(--txt2)';
+      const tag=REST_WEEKS.includes(wi)?'scarico':wi===9?'picco':wi===LAST?'gara':'';
+      const color=wi===9?'var(--gold)':REST_WEEKS.includes(wi)?'var(--txt3)':wi===LAST?'var(--accent)':'var(--txt2)';
       const tagHtml=tag?('<em> '+tag+'</em>'):'';
-      const dimStyle=(REST_WEEKS.includes(wi)||wi===13)?'style="opacity:.55"':'';
+      const dimStyle=(REST_WEEKS.includes(wi)||wi===LAST)?'style="opacity:.55"':'';
       return '<div class="prule-km-cell">'
         +'<span class="prule-week" style="color:'+color+'">W'+(wi+1)+tagHtml+'</span>'
         +'<input type="number" class="prule-input" min="5" max="50" value="'+km+'" oninput="wSetLongKm('+wi+',this.value)" '+dimStyle+'>'
@@ -1324,7 +1433,7 @@ function renderWizStep(){
   }
 
   if(wizStep===3){
-    const weeks=Array.from({length:7},(_,i)=>i+4).map(wi=>{
+    const weeks=Array.from({length:7},(_,i)=>i+(wizCfg.planKind==='rome'?6:4)).map(wi=>{
       const d=addDays(START,wi*7);
       return `<button class="gara-btn ${wizCfg.garaTestWeek===wi?'sel':''}" onclick="wSetGara(${wi})">W${wi+1} · ${fmtD(d)}</button>`;
     }).join('');
@@ -1351,7 +1460,7 @@ function renderWizStep(){
   scr.innerHTML=`
     <div style="text-align:center;margin-bottom:1.25rem">
       <div style="font-size:.7rem;letter-spacing:.25em;text-transform:uppercase;color:var(--accent);margin-bottom:.4rem">NUOVO ATLETA · PASSO ${wizStep+1}/4</div>
-      <h2 style="font-family:'Syne',sans-serif;font-size:1.75rem;font-weight:800">${TITLES[wizStep]}</h2>
+      <h2 style="font-family:'Inter',sans-serif;font-size:1.75rem;font-weight:800">${TITLES[wizStep]}</h2>
     </div>
     <div class="wiz-dots">${dots}</div>
     <div class="wiz-panel fade">${body}</div>
@@ -1381,7 +1490,7 @@ function wizFinish(){
     hide('scr-wizard');
     activePid=pid;
     plan=buildPlan({profileKey:store[pid].profileKey||'intermediate',goalMin:store[pid].goalMin||210,
-      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{}});
+      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate});
     zones=calcZones(store[pid].goalMin||210);
     applySessionEdits();
     show('scr-plan');
@@ -1444,6 +1553,21 @@ function wSetLongKm(wi,v){
 function wSetGara(wi){wizCfg.garaTestWeek=wi;renderWizStep();}
 function wSetGaraDay(day){if(wizCfg.runDays.includes(day)){wizCfg.garaTestDay=day;renderWizStep();}}
 
+
+// Rigenera i ritmi nelle descrizioni create da varianti/ripetute personalizzate, usando il target attuale dell'atleta
+function refreshDescPaces(desc){
+  if(!desc||typeof desc!=='string') return desc;
+  const first=desc.split('\n')[0];
+  try{
+    for(let i=0;i<WO_VARIANTS.length;i++){
+      const pat=WO_VARIANTS[i][2].split(/\{\w+\}/).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('[^\\n]*?');
+      if(new RegExp('^'+pat+'$').test(first)) return variantText(i);
+    }
+    const m=/^\d+ km risc\. \+ (\d+)×(\d+)m a .*? \(rec\. (\d+)(["'])(?: trotto)?\) \+ \d+ km def\./.exec(first);
+    if(m){ const rec=+m[3]*(m[4]==="'"?60:1); const r=customRepCalc(+m[1],+m[2],rec); return r.desc.replace(/\\n/g,'\n'); }
+  }catch(e){}
+  return desc;
+}
 function overlayEdits(pl, edits){
   pl.forEach(week => {
     week.sessions.forEach(session => {
@@ -1452,11 +1576,12 @@ function overlayEdits(pl, edits){
       if (e.type      !== undefined) session.type      = e.type;
       if (e.km        !== undefined) session.km        = e.km;    else if (e.type==='rest') session.km = undefined;
       if (e.dur       !== undefined) session.dur       = e.dur;
-      if (e.desc      !== undefined) session.desc      = e.desc;
+      if (e.desc      !== undefined) session.desc      = refreshDescPaces(e.desc);
       if (e.zone      !== undefined) session.zone      = e.zone;
       if (e.special   !== undefined) session.special   = e.special;
       if (e.crossMode !== undefined) session.crossMode = e.crossMode;
       if (e.fcTarget  !== undefined) session.fcTarget  = e.fcTarget;
+      if (e.addons    !== undefined) session.addons    = e.addons;
     });
     week.runKm = getWeekPlanKm(week);
   });
@@ -1465,7 +1590,7 @@ function overlayEdits(pl, edits){
 function basePlanFor(p){
   return buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
     runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,
-    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{}});
+    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
 }
 function effectivePlan(p, edits, mode){
   edits = edits || {};
@@ -1520,8 +1645,8 @@ function scaleForAdaptation(pl, info, p){
   if (!info || info.f===1 || info.from===null) return;
   const peak = (PROFILES_DEF[p.profileKey||'intermediate']||{}).peakLong || 35;
   pl.forEach(week => {
-    if (week.wi < info.from || week.wi >= 13) return;           // race week untouched
-    const fw = week.wi >= 12 ? Math.min(info.f,1) : info.f;     // taper never grows
+    if (week.wi < info.from || week.wi >= PLAN_N-1) return;           // race week untouched
+    const fw = week.wi >= PLAN_N-2 ? Math.min(info.f,1) : info.f;     // taper never grows
     week.sessions.forEach(s => {
       if (!s.km || !['easy','medio','lungo'].includes(s.type)) return;
       const old = s.km;
@@ -1541,6 +1666,7 @@ function scaleForAdaptation(pl, info, p){
 
 function applySessionEdits(){
   const p = store[activePid];
+  setPlanContext(p);
   zones = calcZones(p.goalMin||210);
   plan = effectivePlan(p, p.sessionEdits||{}, p.planMode||'original');
 }
@@ -1557,12 +1683,12 @@ function toggleBoth(){
 function renderAdaptPanel(){
   const p = store[activePid], mode = p.planMode||'original';
   const info = plan.adaptInfo || {reasons:[]};
-  const segBtn = (m,l) => `<button onclick="setPlanMode('${m}')" style="padding:.45rem .9rem;border:1.5px solid ${mode===m?'var(--accent)':'var(--b2)'};background:${mode===m?'rgba(255,92,53,.12)':'var(--bg)'};color:${mode===m?'var(--accent)':'var(--txt2)'};border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:700">${l}</button>`;
+  const segBtn = (m,l) => `<button onclick="setPlanMode('${m}')" style="padding:.45rem .9rem;border:1.5px solid ${mode===m?'var(--accent)':'var(--b2)'};background:${mode===m?'rgba(111,155,209,.12)':'var(--bg)'};color:${mode===m?'var(--accent)':'var(--txt2)'};border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:700">${l}</button>`;
   let html = `<div class="adh-chart" style="margin-bottom:1.25rem">
     <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem">
       <div style="font-size:.85rem;font-weight:700;margin-right:auto">Tipo di piano</div>
       ${segBtn('original','📌 Originale')}${segBtn('adaptive','🔄 Adattivo')}
-      <button onclick="toggleBoth()" style="padding:.45rem .9rem;border:1.5px solid ${p.showBoth?'var(--accent)':'var(--b2)'};background:${p.showBoth?'rgba(255,92,53,.12)':'var(--bg)'};color:${p.showBoth?'var(--accent)':'var(--txt2)'};border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:700">⇄ Affianca entrambi</button>
+      <button onclick="toggleBoth()" style="padding:.45rem .9rem;border:1.5px solid ${p.showBoth?'var(--accent)':'var(--b2)'};background:${p.showBoth?'rgba(111,155,209,.12)':'var(--bg)'};color:${p.showBoth?'var(--accent)':'var(--txt2)'};border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:700">⇄ Affianca entrambi</button>
     </div>
     <div style="font-size:.74rem;color:var(--txt3);line-height:1.5">
       ${mode==='adaptive'?'Il piano si adatta in base ai tuoi log: aderenza, km fatti e sensazioni delle ultime 2 settimane concluse. Le tue modifiche manuali hanno sempre la precedenza.':'Il piano resta quello pianificato. Passa ad Adattivo per far correggere i carichi in base ai tuoi allenamenti.'}
@@ -1601,7 +1727,7 @@ function openCalibration(){
   const p = store[activePid], c = p.calib || {dist:10,time:''};
   el('modalBox').innerHTML = `
     <div class="modal-header"><div>
-      <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800">Calibrazione sul tuo livello</div>
+      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:800">Calibrazione sul tuo livello</div>
       <div style="font-size:.78rem;color:var(--txt3)">Inserisci un risultato recente (ultime 6–8 settimane)</div></div>
       <button class="modal-close" onclick="closeModal()">✕</button></div>
     <div class="form-grid" style="margin-bottom:.75rem">
@@ -1670,8 +1796,9 @@ function showToast(msg, isErr=false){
 function selectProfile(pid){
   activePid=pid;
   const p=store[pid];
+  setPlanContext(p);
   plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{}});
+    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
   zones=calcZones(p.goalMin||210);
   applySessionEdits();
   expandedWeek=currentWeekIdx();
@@ -1738,7 +1865,9 @@ function renderTopbar(){
         <button class="amenu-item" onclick="openPlanEditor()">🗓 Modifica Piano</button>
         <button class="amenu-item" onclick="editAthleteSettings();closeAthleteMenu()">✏️ Modifica impostazioni</button>
         <button class="amenu-item" onclick="openCalibration();closeAthleteMenu()">🎯 Calibrazione livello</button>
+        <button class="amenu-item" onclick="openRomaPlan();closeAthleteMenu()">🏛 Crea piano Roma (dopo Firenze)</button>
           <button class="amenu-item" onclick="duplicateActiveProfile();closeAthleteMenu()">📄 Duplica piano su nuovo atleta</button>
+        <button class="amenu-item" onclick="openBulkCalendar();closeAthleteMenu()">👥 Calendario per più atleti</button>
         <button class="amenu-item" onclick="printPlan();closeAthleteMenu()">🖨 Stampa / Salva PDF</button>
         <button class="amenu-item" onclick="exportOneJSON();closeAthleteMenu()">💾 Esporta profilo (JSON)</button>
         <button class="amenu-item" onclick="exportSecureBackup();closeAthleteMenu()">🔐 Backup protetto di tutti i profili</button>
@@ -1840,23 +1969,242 @@ function renderTab(){
 let garminSelectedWeeks = new Set(['all']);
 let weeklyLoadFiltersByPid = {};
 
+
+// ═══════════════════════════════════════════════════════════════
+// VISTA A SEGMENTI (stile Garmin): ogni sessione è una barra a gradini,
+// larghezza = km, altezza e colore = zona di ritmo
+// ═══════════════════════════════════════════════════════════════
+const GZ={1:{n:'Riscaldamento / recupero',c:'#8f99a6',h:.28},2:{n:'Facile',c:'#5b94c9',h:.5},3:{n:'Ritmo maratona',c:'#6aa67a',h:.7},4:{n:'Soglia',c:'#d19a45',h:.86},5:{n:'Ripetute veloci',c:'#cf6a5c',h:1}};
+function gzPace(z){
+  if(!zones||!zones.easy) return '';
+  const f=o=>o?`${fmtPace(o.lo)}–${fmtPace(o.hi)}/km`:'';
+  return ({1:f(zones.easy),2:f(zones.easy),3:f(zones.mp),4:f(zones.threshold),5:f(zones.rep)})[z]||'';
+}
+function sessionSegments(s){
+  const km=s.km||0, d=(s.desc||'').replace(/\n/g,' '), seg=[];
+  const push=(k,z,l)=>{ if(k>0.05) seg.push({km:k,z,l}); };
+  const num1=x=>parseFloat(String(x).replace(',','.'));
+  if(s.type==='race'){ push(km,3,'Ritmo gara'); return seg; }
+  const risc=(/(\d+(?:[.,]\d+)?)\s*km\s*risc/i.exec(d)||[])[1], def=(/(\d+(?:[.,]\d+)?)\s*km\s*def/i.exec(d)||[])[1];
+  const R=risc?num1(risc):0, D=def?num1(def):(/\+\s*def/i.test(d)?1:0);
+  // lunghi
+  let m;
+  if(s.type==='lungo'||s.type==='test'){
+    if(s.type==='test'){ push(2,1,'Riscaldamento'); push(Math.max(0,km-3),3,'Mezza a ritmo test'); push(1,1,'Defaticamento'); return seg; }
+    if((m=/km\s*(\d+)[–-](\d+)\s*a ritmo/i.exec(d))){ const a=+m[1], b=Math.min(+m[2],km); push(a,2,'Facile'); push(b-a,3,'Ritmo maratona'); push(km-b,2,'Facile'); return seg; }
+    if((m=/(\d+)\s*km\s*centrali/i.exec(d))){ const n=Math.min(+m[1],km); const pre=Math.round((km-n)/2*2)/2; push(pre,2,'Facile'); push(n,3,'Ritmo maratona'); push(km-pre-n,2,'Facile'); return seg; }
+    if(/ultimi\s*(\d+)(?:[–-]\d+)?\s*km/i.test(d)){ m=/ultimi\s*(\d+)(?:[–-](\d+))?\s*km/i.exec(d); const n=Math.min(m[2]?Math.round((+m[1]+ +m[2])/2):+m[1],km); push(km-n,2,'Facile'); push(n,3,'Ritmo maratona'); return seg; }
+    if(/3×5 km/i.test(d)){ let left=km; const blk=Math.min(5,km/5); const lead=Math.max(0,(km-3*5-2)/2); push(lead,2,'Facile'); for(let i=0;i<3;i++){ push(5,3,'Blocco MP'); if(i<2) push(1,1,'Recupero'); } push(Math.max(0,km-lead-17),2,'Facile'); return seg; }
+    if(/progressiv/i.test(d)){ const t=km/3; push(t,2,'Facile'); push(t,2,'Moderato'); push(km-2*t,3,'Ritmo maratona'); return seg; }
+    push(km,2,'Facile'); return seg;
+  }
+  if(s.type==='easy'){ if(/allunghi/i.test(d)){ push(Math.max(0,km-0.6),2,'Facile'); push(0.6,5,'Allunghi'); } else push(km,2,'Facile'); return seg; }
+  // qualità con riscaldamento / defaticamento
+  push(R,1,'Riscaldamento');
+  const body=km-R-D;
+  if((m=/(\d+)×\((\d+)'\s*(?:vivace)?[^/)]*\/\s*(\d+)'/i.exec(d))){ // fartlek
+    const n=+m[1], on=+m[2]*0.21, off=+m[3]*0.16; for(let i=0;i<n;i++){ push(on,/a\s+\d+:\d+/.test(d)&&/\{?T|soglia/i.test(d)?4:5,'Vivace'); if(i<n-1) push(off,1,'Facile'); }
+    const used=n*on+(n-1)*off; push(Math.max(0,body-used),2,'Facile'); }
+  else if(/piramide/i.test(d)){ [1,2,3,2,1].forEach((k,i)=>{ push(k,4,'Soglia'); if(i<4) push(0.25,1,'Recupero'); }); }
+  else if((m=/(\d+)×(\d+)\s*m/i.exec(d))){
+    const n=+m[1], dk=+m[2]/1000, rm=/rec\.\s*(\d+)(["'])/i.exec(d);
+    const recS=rm?(+rm[1]*(rm[2]==="'"?60:1)):75, rk=/400m trotto/i.test(d)?0.4:/200m trotto/i.test(d)?0.2:Math.max(0.15,Math.min(0.6,recS/60*0.17));
+    const z=dk>=1.5?4:5;
+    for(let i=0;i<n;i++){ push(dk,z,`${m[2]} m`); if(i<n-1) push(rk,1,'Recupero'); }
+  }
+  else if(/\d+\s*km\s*soglia/i.test(d)||/soglia/i.test(d)&&s.type==='medio'){ push(Math.max(0,body),4,'Soglia'); }
+  else if(/ritmo maratona|\bMP\b|a\s+\d+:\d+–\d+:\d+\/km/i.test(d)&&s.type==='medio'){ push(Math.max(0,body),/soglia|\b4:\d\d/i.test(d)&&!/maratona/i.test(d)?4:3,'Ritmo'); }
+  else if(s.type==='medio') push(Math.max(0,body),4,'Medio');
+  else if(s.type==='rep'){ push(Math.max(0,body),5,'Veloce'); }
+  else push(Math.max(0,body),2,'Facile');
+  push(D,1,'Defaticamento');
+  // riallinea la somma ai km della sessione
+  const tot=seg.reduce((a,x)=>a+x.km,0);
+  // il lavoro (zone 2-5) non si tocca: l'eventuale differenza si assorbe su riscaldamento/recupero/defaticamento
+  if(tot>0&&Math.abs(tot-km)>0.3){
+    const z1=seg.filter(x=>x.z===1), z1s=z1.reduce((a,x)=>a+x.km,0), work=tot-z1s;
+    if(z1s>0){ const f=Math.max(0.3,(km-work)/z1s); z1.forEach(x=>x.km*=f); }
+  }
+  return seg;
+}
+function stepBarHtml(s,maxKm,height){
+  const seg=sessionSegments(s), tot=seg.reduce((a,x)=>a+x.km,0)||1, w=Math.max(8,Math.round((s.km||0)/maxKm*100));
+  const bars=seg.map(x=>`<div title="${x.l} · ${x.km.toFixed(1).replace('.0','').replace('.',',')} km · ${GZ[x.z].n}${gzPace(x.z)?' · '+gzPace(x.z):''}" style="flex:${x.km} 1 0;min-width:1px;background:${GZ[x.z].c};height:${Math.round(GZ[x.z].h*height)}px;border-radius:1px 1px 0 0"></div>`).join('');
+  return `<div style="width:${w}%;display:flex;align-items:flex-end;gap:1px;height:${height}px">${bars}</div>`;
+}
+function renderStepView(){
+  if(!plan.length) return '';
+  const types=['easy','medio','lungo','rep','test','race'];
+  const maxKm=Math.max(...plan.flatMap(w=>w.sessions.filter(s=>types.includes(s.type)).map(s=>s.km||0)),10);
+  const legend=[1,2,3,4,5].map(z=>`<span style="display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;color:var(--txt2)"><i style="width:10px;height:10px;border-radius:2px;background:${GZ[z].c};display:inline-block"></i>${GZ[z].n}${gzPace(z)&&z>2?` <span style="color:var(--txt3)">${gzPace(z)}</span>`:''}</span>`).join('');
+  const label={easy:'Facile',medio:'Medio',lungo:'Lungo',rep:'Ripetute',test:'Mezza test',race:'Gara'};
+  const weeks=plan.map((w,wi)=>{
+    const ss=w.sessions.filter(x=>types.includes(x.type)).sort((a,b)=>a.day-b.day);
+    const zk={1:0,2:0,3:0,4:0,5:0}; ss.forEach(x=>sessionSegments(x).forEach(g=>zk[g.z]+=g.km));
+    const tot=Object.values(zk).reduce((a,b)=>a+b,0)||1;
+    const rows=ss.map(x=>`<div style="display:grid;grid-template-columns:3.1rem 4.2rem 1fr 2.6rem;gap:.45rem;align-items:end;margin-bottom:.35rem">
+        <span style="font-size:.66rem;color:var(--txt3)">${DAYS_L[x.day].slice(0,3)}</span>
+        <span style="font-size:.68rem;color:var(--txt2)">${label[x.type]||x.type}</span>
+        ${stepBarHtml(x,maxKm,38)}
+        <span style="font-size:.7rem;font-family:'DM Mono',monospace;color:var(--txt2);text-align:right">${formatPlanKm(x.km)}</span></div>`).join('');
+    return `<div style="border:1px solid var(--b1);border-radius:6px;padding:.7rem .8rem;background:var(--surf)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.5rem"><b style="font-size:.85rem">W${wi+1}</b><span style="font-size:.7rem;font-family:'DM Mono',monospace;color:var(--txt3)">${Math.round(tot)} km</span></div>
+      ${rows||'<div style="font-size:.72rem;color:var(--txt3)">Nessuna corsa</div>'}
+      <div style="display:flex;height:6px;border-radius:3px;overflow:hidden;gap:1px;margin-top:.5rem" title="Km per zona">${[1,2,3,4,5].map(z=>zk[z]>0?`<div style="flex:${zk[z]};background:${GZ[z].c}" title="${GZ[z].n}: ${Math.round(zk[z])} km"></div>`:'').join('')}</div>
+    </div>`;
+  }).join('');
+  return `<div style="margin-bottom:.8rem;display:flex;gap:.9rem;flex-wrap:wrap">${legend}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:.7rem;margin-bottom:1.2rem">${weeks}</div>`;
+}
+function setPlanView(v){ window._planView=v; try{localStorage.setItem('mf_planView',v);}catch(e){} renderTab(); }
+function planViewToggle(){
+  const v=window._planView||'weeks';
+  const b=(id,l)=>`<button class="wtype-btn${v===id?' sel':''}" style="--tc:var(--accent)" onclick="setPlanView('${id}')">${l}</button>`;
+  return `<div style="display:flex;gap:.4rem;align-items:center;margin:.2rem 0 .8rem"><span style="font-size:.7rem;color:var(--txt3)">Vista</span>${b('weeks','Settimane')}${b('garmin','Segmenti (stile Garmin)')}${b('curve','Curve e vettori')}</div>`;
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// MODELLO A VETTORI: ogni sessione spinge due curve (tenuta sui km e ritmo potenziale)
+// Impulso-risposta tipo Banister: effetto che decade nel tempo + fatica a decadimento rapido.
+// NON è una previsione validata: serve a confrontare piani e varianti, i parametri sono assunti.
+// ═══════════════════════════════════════════════════════════════
+const CV={
+  wE:{1:.1,2:.55,3:1,4:.8,5:.4},      // contributo alla tenuta (resistenza) per km in zona
+  wS:{1:0,2:.05,3:.5,4:1,5:1.5},      // contributo al ritmo (velocità/soglia) per km in zona
+  wF:{1:.1,2:.4,3:.9,4:1.1,5:1.2},    // fatica per km in zona
+  tauE:40, tauS:25, tauF:7, kE:2.2, kS:.7,
+  scaleE:3.2,                          // unità di tenuta per km tenibile a ritmo gara
+  scaleS:.47                           // unità di velocità per punto indice
+};
+function sessionImpulse(s,wi){
+  const seg=sessionSegments(s); let e=0,v=0,f=0;
+  seg.forEach(g=>{ e+=g.km*CV.wE[g.z]; v+=g.km*CV.wS[g.z]; f+=g.km*CV.wF[g.z]; });
+  if((s.type==='lungo')&&(s.km||0)>=25) f*=1.3;
+  const p=store[activePid]||{}, l=(p.log||{})['w'+wi+'_d'+s.day];
+  let k=1, src='piano';
+  if(l&&l.completed){ const kl=num(l.km); if(kl>0&&s.km>0){ k=Math.min(1.6,kl/s.km); src='log'; } }
+  return {e:e*k,v:v*k,f:f*k,src,k};
+}
+function curveSeries(){
+  const types=['easy','medio','lungo','rep','test'], N=plan.length, days=N*7;
+  const rome=PLAN_KIND==='rome', p=store[activePid]||{};
+  const goalMp=Math.round((p.goalMin||210)*60/42.195);
+  const dE=Math.exp(-1/CV.tauE), dS=Math.exp(-1/CV.tauS), dF=Math.exp(-1/CV.tauF);
+  const imp=Array.from({length:days},()=>({e:0,v:0,f:0,list:[]}));
+  plan.forEach((w,wi)=>w.sessions.forEach(x=>{
+    if(!types.includes(x.type)||!(x.km>0)) return;
+    const d=wi*7+x.day; if(d>=days) return;
+    const im=sessionImpulse(x,wi); imp[d].e+=im.e; imp[d].v+=im.v; imp[d].f+=im.f; imp[d].list.push({s:x,wi,im});
+  }));
+  // forma di partenza assunta (Roma: subito dopo una maratona)
+  let fe=(rome?36:22)*CV.scaleE, fs=(rome?60:40)*CV.scaleS, ft=0;
+  const out=[];
+  for(let d=0;d<days;d++){
+    fe=fe*dE+imp[d].e; fs=fs*dS+imp[d].v; ft=ft*dF+imp[d].f;
+    const ten=Math.max(0,Math.min(45,(fe-CV.kE*ft)/CV.scaleE));
+    const sIdx=Math.max(0,(fs-CV.kS*ft)/CV.scaleS);
+    out.push({d,fe,fs,ft,ten,sIdx,pace:goalMp*(1+0.07*(1-Math.min(1.1,sIdx/100)))});
+  }
+  return {out,imp,days,goalMp};
+}
+
+const CV_COL={easy:'#7fa893',medio:'#c0a672',lungo:'#b27d88',rep:'#9a92b8',test:'#6aa8a4'};
+const CV_LBL={easy:'Facile',medio:'Medio',lungo:'Lungo',rep:'Ripetute',test:'Mezza test'};
+let _cvGeo=null;
+function renderCurveView(){
+  if(!plan.length) return '';
+  const cs=curveSeries(), last=cs.out[cs.days-2]||cs.out[cs.out.length-1];
+  const share=(key)=>{ const t={}; let tot=0; cs.imp.forEach(d=>d.list.forEach(x=>{ t[x.s.type]=(t[x.s.type]||0)+x.im[key]; tot+=x.im[key]; })); return {t,tot:tot||1}; };
+  const sE=share('e'), sV=share('v');
+  const bar=(sh)=>`<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:1px;margin:.3rem 0 .2rem">${Object.keys(CV_COL).filter(k=>sh.t[k]).map(k=>`<div style="flex:${sh.t[k]};background:${CV_COL[k]}" title="${CV_LBL[k]}: ${Math.round(sh.t[k]/sh.tot*100)}%"></div>`).join('')}</div><div style="font-size:.66rem;color:var(--txt3)">${Object.keys(CV_COL).filter(k=>sh.t[k]).map(k=>`${CV_LBL[k]} ${Math.round(sh.t[k]/sh.tot*100)}%`).join(' · ')}</div>`;
+  const goalTxt=fmtPace(Math.round(cs.goalMp));
+  const legend=Object.keys(CV_COL).map(k=>`<span style="display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;color:var(--txt2)"><i style="width:9px;height:9px;border-radius:2px;background:${CV_COL[k]};display:inline-block"></i>${CV_LBL[k]}</span>`).join('');
+  return `<div style="border:1px solid var(--b1);border-radius:6px;background:var(--surf);padding:.9rem 1rem;margin-bottom:1.2rem">
+    <div style="display:flex;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-bottom:.4rem">
+      <div><b style="font-size:.85rem">Vettori di allenamento e curve di forma</b>
+        <div style="font-size:.7rem;color:var(--txt3)">Ogni freccia è una sessione: spinge in alto la curva nel giorno in cui è prevista. Più è lunga, più incide.</div></div>
+      <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:center">${legend}</div></div>
+    <div style="position:relative"><canvas id="cvCanvas" style="width:100%;height:420px;display:block"></canvas><div id="cvTip" style="position:absolute;display:none;pointer-events:none;background:var(--card);border:1px solid var(--b2);border-radius:5px;padding:.4rem .55rem;font-size:.7rem;line-height:1.45;color:var(--txt);max-width:260px;z-index:5"></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-top:.7rem">
+      <div><div style="font-size:.74rem;color:var(--txt2)">Alla gara: tenuta stimata <b style="color:var(--txt)">${last.ten.toFixed(0)} km</b> a ritmo gara${last.ten<40?' <span style="color:#c0a672">(sotto i 42,2: rischio cedimento nel finale)</span>':''}</div>
+        <div style="font-size:.66rem;color:var(--txt3);margin-top:.2rem">Chi costruisce la tenuta</div>${bar(sE)}</div>
+      <div><div style="font-size:.74rem;color:var(--txt2)">Ritmo potenziale alla gara <b style="color:var(--txt)">${fmtPace(Math.round(last.pace))}/km</b> · obiettivo ${goalTxt}/km</div>
+        <div style="font-size:.66rem;color:var(--txt3);margin-top:.2rem">Chi costruisce il ritmo</div>${bar(sV)}</div></div>
+    <div style="font-size:.66rem;color:var(--txt3);margin-top:.7rem;line-height:1.5">Modello semplificato (impulso-risposta): l'effetto di ogni sessione decade nel tempo (tenuta ~40 giorni, ritmo ~25) e la fatica a breve termine abbassa le curve, per questo salgono nella rifinitura. Se nel registro c'è un log completato, pesa i km reali. I parametri sono assunti e tarati sul piano standard: serve a confrontare piani e varianti, non a prevedere il tempo di gara.</div>
+  </div>`;
+}
+function drawCurveChart(){
+  const cv=document.getElementById('cvCanvas'); if(!cv||!plan.length) return;
+  const cs=curveSeries(), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
+  const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888';
+  const txt=cssv('--txt2'), muted=cssv('--txt3'), line=cssv('--b1'), acc=cssv('--accent');
+  const L=46,R=14,T=14,B=26, gap=34, ph=(H-T-B-gap)/2, x0=L, x1=W-R, n=cs.days;
+  const X=d=>x0+(d+.5)/n*(x1-x0);
+  const p1={t:T,h:ph}, p2={t:T+ph+gap,h:ph};
+  const goalMp=cs.goalMp, pMin=goalMp*0.985, pMax=goalMp*1.075;
+  const Y1=v=>p1.t+p1.h-(Math.min(46,v)/46)*p1.h;
+  const Y2=v=>p2.t+((Math.min(pMax,Math.max(pMin,v))-pMin)/(pMax-pMin))*p2.h; // più veloce = più in alto (valore basso → y alto? invertito sotto)
+  const Y2i=v=>p2.t+p2.h-((pMax-Math.min(pMax,Math.max(pMin,v)))/(pMax-pMin))*p2.h; // pace basso (veloce) in alto
+  g.font='11px Inter,sans-serif'; g.textBaseline='middle';
+  // griglia settimane
+  for(let w=0;w<plan.length;w++){ const xa=x0+w*7/n*(x1-x0); if(w%2===0){ g.fillStyle=line+'55'; g.fillRect(xa,T,7/n*(x1-x0),ph*2+gap); } g.fillStyle=muted; g.textAlign='center'; g.fillText('W'+(w+1),xa+3.5/n*(x1-x0),H-B+14); }
+  // pannelli
+  [[p1,'Tenuta (km a ritmo gara)'],[p2,'Ritmo potenziale (min/km)']].forEach(([p,lab])=>{ g.strokeStyle=line; g.lineWidth=1; g.strokeRect(x0,p.t,x1-x0,p.h); g.fillStyle=muted; g.textAlign='left'; g.fillText(lab,x0+6,p.t+10); });
+  // assi pannello 1
+  g.textAlign='right'; g.fillStyle=muted; [0,10,20,30,40].forEach(v=>{ g.fillText(String(v),x0-6,Y1(v)); g.strokeStyle=line+'88'; g.beginPath(); g.moveTo(x0,Y1(v)); g.lineTo(x1,Y1(v)); g.stroke(); });
+  g.strokeStyle=acc; g.setLineDash([5,4]); g.beginPath(); g.moveTo(x0,Y1(42.2)); g.lineTo(x1,Y1(42.2)); g.stroke(); g.setLineDash([]); g.fillStyle=acc; g.textAlign='right'; g.fillText('42,2 km',x1-4,Y1(42.2)-7);
+  // assi pannello 2
+  const pTicks=[goalMp,goalMp*1.02,goalMp*1.04,goalMp*1.06]; g.textAlign='right';
+  pTicks.forEach(v=>{ g.fillStyle=muted; g.fillText(fmtPace(Math.round(v)),x0-6,Y2i(v)); g.strokeStyle=line+'88'; g.beginPath(); g.moveTo(x0,Y2i(v)); g.lineTo(x1,Y2i(v)); g.stroke(); });
+  g.strokeStyle=acc; g.setLineDash([5,4]); g.beginPath(); g.moveTo(x0,Y2i(goalMp)); g.lineTo(x1,Y2i(goalMp)); g.stroke(); g.setLineDash([]); g.fillStyle=acc; g.fillText('obiettivo',x1-4,Y2i(goalMp)-7);
+  // curve
+  const curve=(fy,col,w)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); cs.out.forEach((o,i)=>{ const x=X(o.d),y=fy(o); i?g.lineTo(x,y):g.moveTo(x,y); }); g.stroke(); };
+  curve(o=>Y1(o.ten),txt,2); curve(o=>Y2i(o.pace),txt,2);
+  // vettori
+  const arrows=[];
+  const arrow=(x,y0,len,col)=>{ const y1=y0-len; g.strokeStyle=col; g.fillStyle=col; g.lineWidth=1.6; g.beginPath(); g.moveTo(x,y0); g.lineTo(x,y1+3); g.stroke(); g.beginPath(); g.moveTo(x,y1); g.lineTo(x-3.2,y1+6); g.lineTo(x+3.2,y1+6); g.closePath(); g.fill(); };
+  cs.imp.forEach((d,di)=>d.list.forEach((it,ix)=>{
+    const o=cs.out[di], x=X(di)+(ix-(d.list.length-1)/2)*3, col=CV_COL[it.s.type]||'#999';
+    const eKm=it.im.e/CV.scaleE, sPts=it.im.v/CV.scaleS;
+    const lenE=Math.min(p1.h*0.5,eKm/46*p1.h*2.2), lenS=Math.min(p2.h*0.5,(sPts*0.07*goalMp/100)/(pMax-pMin)*p2.h*2.2);
+    if(lenE>2) arrow(x,Y1(o.ten),lenE,col);
+    if(lenS>2) arrow(x,Y2i(o.pace),lenS,col);
+    arrows.push({x,di,it,eKm,sPts});
+  }));
+  // marcatore gara
+  g.fillStyle=acc; g.textAlign='right'; g.fillText('🏁',x1,p1.t-2);
+  _cvGeo={arrows,W,H,cs};
+  if(!cv._hov){ cv._hov=true;
+    const tip=document.getElementById('cvTip');
+    cv.addEventListener('mousemove',e=>{
+      const r=cv.getBoundingClientRect(), mx=e.clientX-r.left; let best=null,bd=9;
+      (_cvGeo?_cvGeo.arrows:[]).forEach(a=>{ const dd=Math.abs(a.x-mx); if(dd<bd){bd=dd;best=a;} });
+      if(!best){ tip.style.display='none'; return; }
+      const it=best.it, w=best.it.wi, dt=new Date(START.getTime()+(w*7+it.s.day)*864e5);
+      tip.innerHTML=`<b>W${w+1} · ${DAYS_L[it.s.day]} ${dt.getDate()}/${dt.getMonth()+1}</b><br>${CV_LBL[it.s.type]||it.s.type} ${formatPlanKm(it.s.km)} km${it.im.src==='log'?' (con km del log)':''}<br>Tenuta <b>+${best.eKm.toFixed(1)} km</b> · Ritmo <b>+${best.sPts.toFixed(1)} pt</b><br><span style="color:var(--txt3)">Fatica ${it.im.f.toFixed(0)}</span>`;
+      tip.style.display='block'; tip.style.left=Math.min(r.width-270,Math.max(0,mx+12))+'px'; tip.style.top=Math.max(0,e.clientY-r.top-60)+'px';
+    });
+    cv.addEventListener('mouseleave',()=>{ tip.style.display='none'; });
+  }
+}
+window.addEventListener('resize',()=>{ if(window._planView==='curve') drawCurveChart(); });
+
 function renderPlan(){
   show('tab-plan'); hide('tab-dashboard'); hide('tab-history');
   const cont=el('planWeeks');
-  const phases=[
-    {name:'Base Aerobica',    badge:'Fase 1', weeks:[0,1,2,3]},
-    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:[4,5,6,7,8]},
-    {name:'Picco & Taper',   badge:'Fase 3', weeks:[9,10,11,12,13]},
-  ];
+  const phases=phaseDefs();
   const totalKm=getPlanTotalKm();
-  cont.innerHTML=renderKmAlert()+renderAdaptPanel()+`<div class="plan-total-bar"><span class="plan-total-label">Km totali pianificati</span><strong class="plan-total-value">${formatPlanKm(totalKm)} km</strong></div>`+renderWeeklyLoadChart()+phases.map(ph=>`
+  cont.innerHTML=renderRomaInfo()+renderBalanceCard()+renderKmAlert()+renderAdaptPanel()+`<div class="plan-total-bar"><span class="plan-total-label">Km totali pianificati</span><strong class="plan-total-value">${formatPlanKm(totalKm)} km</strong></div>`+renderWeeklyLoadChart()+planViewToggle()+((window._planView==='curve')?renderCurveView():(window._planView==='garmin')?renderStepView():phases.map(ph=>`
     <div class="phase-hdr">
       <span class="phase-badge">${ph.badge}</span>
       <span class="phase-name">${ph.name}</span>
     </div>
     ${ph.weeks.map(wi=>renderWeekCard(wi)).join('')}
-  `).join('')+renderPaceTable()+renderGarminPanel();
+  `).join(''))+renderPaceTable()+renderGarminPanel();
   addWeekCardListeners();
+  if(window._planView==='curve') setTimeout(drawCurveChart,0);
 }
 
 function getPlanTotalKm(){
@@ -1893,7 +2241,7 @@ function resetWeeklyLoadFilters(){
 }
 
 function renderWeeklyLoadChart(){
-  const typeColors={easy:'#58A77A',cross:'#4E91A6',medio:'#C59A4A',lungo:'#B96C7A',rep:'#8875A8',test:'#3D9993',race:'#D4654C'};
+  const typeColors={easy:'#7E9C8C',cross:'#7A92A6',medio:'#B79F6E',lungo:'#A27580',rep:'#8C84A4',test:'#6A9A98',race:'#B86A5E'};
   const typeLabels={easy:'Facile',cross:'Cross',medio:'Medio',lungo:'Lungo',rep:'Ripetute',test:'Gara test',race:'Gara'};
   const typeOrder=['easy','cross','medio','lungo','rep','test','race'];
   const activeTypes=getWeeklyLoadTypes();
@@ -1919,13 +2267,10 @@ function renderWeeklyLoadChart(){
   const filters=typeOrder.map(type=>`<button class="weekly-load-filter-btn ${activeTypes.has(type)?'active':''}" style="--filter-color:${typeColors[type]}" onclick="toggleWeeklyLoadFilter('${type}')">
     <i class="weekly-load-filter-dot"></i>${typeLabels[type]}</button>`).join('');
   return `<div class="weekly-load-chart">
-    <div class="weekly-load-title">Carico settimanale · km filtrati</div>
-    <div class="weekly-load-legend">
-      ${typeOrder.map(type=>`<span><i style="background:${typeColors[type]}"></i>${typeLabels[type]}</span>`).join('')}
-    </div>
+    <div class="weekly-load-title">Carico settimanale <span>km per tipologia</span></div>
     <div class="weekly-load-scroll-wrap">
       <div class="weekly-load-layout">
-        <div class="weekly-load-bars">${bars}</div>
+        <div class="weekly-load-bars" style="grid-template-columns:repeat(${plan.length},minmax(0,1fr))">${bars}</div>
         <div class="weekly-load-filter-panel">
           <div class="weekly-load-filter-title">Filtra allenamenti</div>
           ${filters}
@@ -1971,6 +2316,628 @@ function renderWeekCard(wi){
 }
 
 
+
+
+
+// ═══════════════════════════════════════════════════════════════
+// EXTRA WORK ADDED TO A RUN: plyometrics, strength, hills, core, drills
+// stored per session as edit.addons = [{id,text}] (text is editable)
+// ═══════════════════════════════════════════════════════════════
+const ADDONS=[
+  {id:'plio',  icon:'🦘', label:'Pliometria',   text:'Pliometria a fine corsa: 3×6 balzi alternati + 3×6 jump squat + 2×10 skip, rec. 60–90". Atterraggi morbidi.'},
+  {id:'forza', icon:'🏋️', label:'Forza',        text:'Forza: 3×8–10 squat + affondi + stacchi a una gamba + 3×15 calf raise (carico medio, tecnica pulita).'},
+  {id:'salite',icon:'⛰',  label:'Salite brevi', text:'Salite brevi: 6–8×10" in salita (6–8%) a sforzo alto, recupero tornando piano. Passo corto e spinta.'},
+  {id:'drills',icon:'🦵', label:'Drills',       text:'Drills: skip A/B, calciata dietro, corsa balzata 2×30 m, poi 4 allunghi progressivi.'},
+  {id:'core',  icon:'🧱', label:'Core',         text:'Core: plank 3×45" + side plank 2×30" per lato + ponte glutei 2×12.'},
+];
+const addonById=id=>ADDONS.find(a=>a.id===id);
+function addonsOf(s){ return (s&&Array.isArray(s.addons))?s.addons.filter(a=>a&&addonById(a.id)):[]; }
+function descWithAddons(s){
+  const ad=addonsOf(s).map(a=>`${addonById(a.id).icon} ${a.text||addonById(a.id).text}`);
+  return [s.desc||'',...ad].filter(Boolean).join('\n');
+}
+function addonChips(s){
+  const ad=addonsOf(s); if(!ad.length) return '';
+  return `<div class="s-addons">${ad.map(a=>`<span class="s-addon" title="${(a.text||addonById(a.id).text).replace(/"/g,'&quot;')}">${addonById(a.id).icon} ${addonById(a.id).label}</span>`).join('')}</div>`;
+}
+// editor-panel handlers (work on the whole multi-selection)
+function edToggleAddon(wi,day,id){
+  edApplyToSelection(wi,day,e=>{
+    e.addons=Array.isArray(e.addons)?e.addons.map(a=>({...a})):[];
+    const i=e.addons.findIndex(a=>a.id===id);
+    if(i>=0) e.addons.splice(i,1); else e.addons.push({id,text:addonById(id).text});
+  });
+}
+function edSetAddonText(wi,day,id,v){
+  edApplyToSelection(wi,day,e=>{
+    e.addons=Array.isArray(e.addons)?e.addons.map(a=>({...a})):[];
+    const a=e.addons.find(x=>x.id===id); if(a) a.text=v||addonById(id).text;
+  });
+}
+function addonsPanelHtml(session,wi,day){
+  const cur=addonsOf(session);
+  return `<div class="ed-field"><label>Lavori aggiuntivi (forza, pliometria…)</label>
+    <div style="display:flex;flex-wrap:wrap;gap:.3rem">
+      ${ADDONS.map(a=>{const on=cur.some(x=>x.id===a.id);
+        return `<button class="ed-type-btn${on?' sel':''}" style="${on?'border-color:#38bdf8;color:#38bdf8;background:#38bdf818':''}" onclick="edToggleAddon(${wi},${day},'${a.id}')">${a.icon} ${a.label}</button>`;}).join('')}
+    </div>
+    ${cur.map(a=>`<textarea class="ed-input" rows="2" style="margin-top:.4rem" onchange="edSetAddonText(${wi},${day},'${a.id}',this.value)">${(a.text||addonById(a.id).text).replace(/</g,'&lt;')}</textarea>`).join('')}
+  </div>`;
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// PLAN BALANCE CHECK: consecutive heavy long runs, big jumps, missing cutbacks, hard days back to back
+// ═══════════════════════════════════════════════════════════════
+function longsOfPlan(pl){
+  return pl.map(w=>Math.max(0,...w.sessions.filter(s=>s.type==='lungo'||s.type==='test').map(s=>s.km||0)));
+}
+function analyzeBalance(pl){
+  const out=[], N=pl.length, L=longsOfPlan(pl), peak=Math.max(...L,0), heavyMin=Math.max(22,0.8*peak);
+  const wk=pl.map(w=>w.sessions.reduce((a,s)=>a+((s.type==='race')?0:(s.km||0)),0));
+  const wl=i=>`W${i+1}`;
+  // A. heavy long runs in a row
+  let run=[];
+  const flushRun=()=>{ if(run.length>=3) out.push({sev:'high',kind:'long',text:`${run.length} lunghi pesanti di fila (${run.map(i=>wl(i)+' '+L[i]+' km').join(', ')}): servono settimane più leggere in mezzo.`}); run=[]; };
+  for(let i=0;i<N-1;i++){ if(L[i]>=heavyMin) run.push(i); else flushRun(); } flushRun();
+  // B. jumps in the long run
+  for(let i=1;i<N-1;i++){
+    if(!L[i]) continue;
+    const ref=(i>=2&&L[i-1]<0.75*L[i-2])?L[i-2]:L[i-1];
+    if(ref&&L[i]-ref>6) out.push({sev:'mid',kind:'long',text:`${wl(i)}: lungo da ${L[i]} km, +${Math.round(L[i]-ref)} km rispetto a prima.`});
+  }
+  // C. weekly volume jumps
+  const s0=(PLAN_KIND==='rome')?4:1; // le prime settimane Roma sono recupero post-maratona: ripresa graduale voluta
+  for(let i=s0;i<N-2;i++){
+    const reb=(i>=2&&wk[i-1]<0.9*wk[i-2]), ref=reb?wk[i-2]:wk[i-1];
+    if(ref>0&&wk[i]>ref*(reb?1.25:1.15)&&wk[i]-ref>8) out.push({sev:'mid',kind:'vol',text:`${wl(i)}: volume ${Math.round(wk[i])} km, +${Math.round((wk[i]/ref-1)*100)}% sulla settimana di riferimento.`});
+  }
+  // D. no cutback week for a long stretch
+  let streak=0;
+  for(let i=s0;i<N-3;i++){ if(wk[i]>=wk[i-1]*0.9) streak++; else streak=0; if(streak===4){ out.push({sev:'mid',kind:'vol',text:`Nessuna settimana di scarico tra ${wl(i-4)} e ${wl(i)}.`}); streak=0; } }
+  // E. hard sessions on consecutive days / quality the day before the long run
+  const hard=t=>t==='rep'||t==='medio'||t==='test'||t==='lungo';
+  let n=0;
+  pl.forEach((w,i)=>{
+    const days=w.sessions.filter(s=>hard(s.type)).map(s=>s.day).sort((a,b)=>a-b);
+    for(let k=1;k<days.length&&n<3;k++) if(days[k]-days[k-1]===1){ out.push({sev:'mid',kind:'days',text:`${wl(i)}: due allenamenti impegnativi in giorni consecutivi (${DAYS_L[days[k-1]]}–${DAYS_L[days[k]]}). Cambia i giorni di corsa o sposta una sessione.`}); n++; break; }
+  });
+  return out;
+}
+function defaultLongs(p){
+  const N=PLAN_N, prof=PROFILES_DEF[p.profileKey||'intermediate'];
+  const pr=p.planRules&&p.planRules.longKm;
+  if(pr&&pr.length===N) return [...pr];
+  return p.planKind==='rome'?romeLongKm(prof.peakLong):[20,21,24,17,26,28,30,16,21,prof.peakLong,23,17,10,5];
+}
+function proposeBalancedLongs(p){
+  const N=PLAN_N, cur=defaultLongs(p), old=[...cur];
+  const test=(p.garaTestWeek===null||p.garaTestWeek===undefined)?-1:p.garaTestWeek;
+  const peakIdx=9, peak=Math.max(...cur.slice(0,N-1));
+  const heavy=v=>v>=Math.max(22,0.8*peak);
+  const fixed=i=>i===test||i===peakIdx||i===N-1||i<=1;
+  for(let i=2;i<N-1;i++){
+    if(fixed(i)) {  continue; }
+    const ref=cur[i-1]<0.75*cur[i-2]?cur[i-2]:cur[i-1];
+    // two heavy weeks behind me (or one behind and the peak next) → cutback now
+    const behind=heavy(cur[i-1])&&heavy(cur[i-2]);
+    const nextPeak=(i+1===peakIdx)&&heavy(cur[i-1]);
+    if(heavy(cur[i])&&(behind||nextPeak)){ cur[i]=Math.round(cur[i-1]*0.7); continue; }
+    if(cur[i]-ref>4) cur[i]=Math.round(ref+4);
+  }
+  return {old,next:cur,changed:cur.map((v,i)=>v!==old[i])};
+}
+function renderBalanceCard(){
+  const p=store[activePid]; if(!p||!plan.length) return '';
+  const list=analyzeBalance(plan);
+  if(!list.length) return '';
+  const top=list.slice(0,3).map(w=>`<li style="margin-bottom:.15rem">${w.text}</li>`).join('');
+  return `<div class="adh-chart" style="margin-bottom:1.25rem;border-color:#38bdf866;background:rgba(56,189,248,.06)">
+    <div style="display:flex;align-items:center;gap:.7rem;flex-wrap:wrap">
+      <div style="font-size:1.3rem">⚖️</div>
+      <div style="flex:1;min-width:220px"><div style="font-size:.85rem;font-weight:700">Equilibrio del piano: ${list.length} punt${list.length===1?'o':'i'} da rivedere</div>
+        <ul style="margin:.3rem 0 0 1rem;padding:0;font-size:.74rem;color:var(--txt2)">${top}</ul></div>
+      <button class="modal-btn save" style="width:auto" onclick="openBalance()">Rivedi e bilancia</button>
+    </div></div>`;
+}
+function openBalance(){
+  const p=store[activePid], list=analyzeBalance(plan), pr=proposeBalancedLongs(p);
+  const anyChange=pr.changed.some(Boolean);
+  const rows=pr.next.map((v,i)=>pr.changed[i]?`<div style="display:flex;justify-content:space-between;font-size:.8rem;padding:.2rem 0;border-bottom:1px solid var(--b1)"><span>W${i+1}</span><span><s style="color:var(--txt3)">${pr.old[i]} km</s> → <b style="color:var(--accent)">${v} km</b></span></div>`:'').join('');
+  el('modalBox').innerHTML=`
+    <div class="modal-header"><div>
+      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:800">Equilibrio del piano</div>
+      <div style="font-size:.78rem;color:var(--txt3)">${p.name}</div></div>
+      <button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div style="max-height:34vh;overflow:auto;margin-bottom:.6rem"><ul style="margin:0 0 0 1rem;padding:0;font-size:.78rem;color:var(--txt2);line-height:1.5">${list.map(w=>`<li style="margin-bottom:.25rem">${w.text}</li>`).join('')}</ul></div>
+    <div style="font-size:.8rem;font-weight:700;margin-bottom:.3rem">Proposta sui lunghi</div>
+    ${anyChange?`<div style="max-height:24vh;overflow:auto">${rows}</div>
+      <div style="font-size:.72rem;color:var(--txt3);margin-top:.4rem">Regole: massimo 2 lunghi pesanti di fila (poi scarico a circa il 70%), niente salti oltre +4 km. Picco, mezza test e gara restano uguali. Le modifiche manuali già fatte sulle singole sessioni non vengono toccate.</div>`
+      :`<div style="font-size:.78rem;color:var(--txt3)">Nessuna correzione automatica possibile sui lunghi: gli altri punti vanno sistemati a mano (giorni di corsa o sessioni dal piano).</div>`}
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal()">Chiudi</button>
+      ${anyChange?`<button class="modal-btn save" onclick="applyBalance()">Applica i lunghi bilanciati</button>`:''}
+    </div>`;
+  el('modal').classList.remove('hidden');
+}
+function applyBalance(){
+  const p=store[activePid], pr=proposeBalancedLongs(p);
+  p.planRules={kmEasy:10,kmMedio:14,kmRep:13,...(p.planRules||{}),longKm:pr.next};
+  saveStore(store); closeModal(); renderTab();
+  showToast(`⚖️ Lunghi bilanciati (${pr.changed.filter(Boolean).length} settimane)`);
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// MODIFICA CALENDARIO IN BLOCCO (più atleti)
+// I ritmi non vanno ricalcolati: derivano sempre dal target di ciascun atleta.
+// ═══════════════════════════════════════════════════════════════
+function bulkAthleteIds(){ return Object.keys(store).filter(k=>!k.startsWith('_')&&store[k]&&typeof store[k]==='object'&&store[k].name); }
+function bulkToggleAll(on){ bulkAthleteIds().forEach(id=>{ const c=document.getElementById('bkA_'+id); if(c) c.checked=on; }); }
+function openBulkCalendar(){
+  const ids=bulkAthleteIds(), ref=store[activePid]||store[ids[0]]||{};
+  const typeOpts=(sel)=>[['rest','Riposo'],['cross','Cross'],['easy','Facile'],['medio','Medio'],['lungo','Lungo'],['rep','Ripetute']].map(([v,l])=>`<option value="${v}"${sel===v?' selected':''}>${l}</option>`).join('');
+  const repVars=WO_VARIANTS.map((v,i)=>[v,i]).filter(([v])=>v[0]==='Ripetute');
+  const varSel=(id)=>`<select class="text-input" id="${id}" style="padding:.35rem"><option value="">— non cambiare —</option>${repVars.map(([v,i])=>`<option value="${i}">${v[1]}</option>`).join('')}</select>`;
+  el('modalBox').innerHTML=`
+    <div class="modal-header"><div>
+      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">Calendario per più atleti</div>
+      <div style="font-size:.78rem;color:var(--txt3)">Cambia solo i campi che compili. I ritmi si adeguano al target di ciascuno; i log già inseriti non vengono toccati.</div></div>
+      <button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div style="max-height:62vh;overflow:auto;padding-right:.3rem">
+    <div class="field-label" style="display:flex;justify-content:space-between">Atleti <span style="text-transform:none"><a href="#" onclick="bulkToggleAll(true);return false" style="color:var(--accent)">tutti</a> · <a href="#" onclick="bulkToggleAll(false);return false" style="color:var(--accent)">nessuno</a></span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.3rem;margin:.3rem 0 .8rem">${ids.map(id=>`<label style="display:flex;gap:.4rem;align-items:center;font-size:.8rem;border:1px solid var(--b1);border-radius:5px;padding:.3rem .5rem"><input type="checkbox" id="bkA_${id}"${id===activePid?' checked':''}> ${store[id].name} <span style="color:var(--txt3);font-size:.68rem">${store[id].planKind==='rome'?'Roma':'Firenze'} · ${fmtGoal(store[id].goalMin||210)}</span></label>`).join('')}</div>
+    <label style="display:flex;gap:.4rem;align-items:center;font-size:.8rem;font-weight:600;margin-bottom:.3rem"><input type="checkbox" id="bkDaysOn"> Cambia giorni della settimana</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.4rem;margin-bottom:.8rem">${[0,1,2,3,4,5,6].map(d=>`<div><div style="font-size:.7rem;color:var(--txt3)">${DAYS_L[d]}</div><select class="text-input" id="bkD${d}" style="padding:.35rem">${typeOpts(rmDefType(ref,d))}</select></div>`).join('')}</div>
+    <div class="form-grid" style="margin-bottom:.8rem">
+      <div><label class="field-label">Settimana mezza test (n°)</label><input class="text-input" id="bkTestW" type="text" inputmode="numeric" placeholder="non cambiare"></div>
+      <div><label class="field-label">Data inizio piano</label><input class="text-input" id="bkStart" type="date"></div>
+      <div><label class="field-label">Lungo di picco (km)</label><input class="text-input" id="bkPeak" type="text" inputmode="numeric" placeholder="non cambiare"></div>
+    </div>
+    <div class="field-label">Variante ripetute per fase <span style="text-transform:none;color:var(--txt3)">(solo sessioni senza log né modifiche, escluse settimane di scarico/gara)</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.4rem;margin-top:.3rem">
+      <div><div style="font-size:.7rem;color:var(--txt3)">Base</div>${varSel('bkV0')}</div>
+      <div><div style="font-size:.7rem;color:var(--txt3)">Sviluppo</div>${varSel('bkV1')}</div>
+      <div><div style="font-size:.7rem;color:var(--txt3)">Specifica</div>${varSel('bkV2')}</div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal()">Annulla</button>
+      <button class="modal-btn save" onclick="applyBulkCalendar()">Applica ai selezionati</button>
+    </div>`;
+  el('modal').classList.remove('hidden');
+}
+
+// Applica varianti a sessioni (rep/medio/lungo) per fase: vars={rep:[base,sviluppo,specifica],medio:[..],lungo:[..]} (indici di WO_VARIANTS o ''/null)
+function applyTemplateVariants(a,id,vars){
+  const prev=activePid; activePid=id; applySessionEdits();
+  a.sessionEdits=a.sessionEdits||{}; let n=0;
+  plan.forEach((w,wi)=>{
+    w.sessions.forEach(x=>{
+      const list=vars[x.type]; if(!list) return;
+      const vi=list[weekPhase(wi)]; if(vi===''||vi==null) return;
+      const v=WO_VARIANTS[+vi], key='w'+wi+'_d'+x.day;
+      if(a.sessionEdits[key]||(a.log&&a.log[key])) return;
+      if(!variantFit(v,wi,x.day,x.km).ok) return;
+      a.sessionEdits[key]={type:x.type,km:(x.type==='rep'&&v[9])?v[9]:x.km,desc:variantText(vi),zone:x.type==='rep'?'rep':(x.zone||x.type),special:x.special||'',addons:x.addons,editedAt:today()}; n++;
+    });
+  });
+  activePid=prev; if(prev&&store[prev]) applySessionEdits();
+  return n;
+}
+
+// Recupero/ripresa: meno giorni di corsa a parità di km settimanali (i km dei giorni tolti vanno sui giorni tenuti)
+function compactRecoveryWeeks(a,id,nDays,weeks){
+  const prev=activePid; activePid=id; applySessionEdits();
+  a.sessionEdits=a.sessionEdits||{}; const rep=[];
+  const prio={lungo:3,rep:3,medio:3,test:3,easy:1};
+  (weeks||[0,1,2]).forEach(wi=>{
+    const w=plan[wi]; if(!w) return;
+    const runs=w.sessions.filter(x=>['easy','medio','lungo','rep','test'].includes(x.type)&&x.km>0);
+    if(runs.length<=nDays) return;
+    const total=runs.reduce((s,x)=>s+x.km,0);
+    // tengo prima le sessioni "chiave", poi le facili più lunghe, preferendo giorni non consecutivi
+    const ordered=[...runs].sort((x,y)=>(prio[y.type]-prio[x.type])||(y.km-x.km));
+    const keep=[];
+    for(const c of ordered){ if(keep.length>=nDays) break; if(keep.every(k=>Math.abs(k.day-c.day)>1)) keep.push(c); }
+    for(const c of ordered){ if(keep.length>=nDays) break; if(!keep.includes(c)) keep.push(c); }
+    const drop=runs.filter(x=>!keep.includes(x));
+    const D=drop.reduce((s,x)=>s+x.km,0), K=keep.reduce((s,x)=>s+x.km,0);
+    const cap=x=>x.type==='lungo'?Math.max(x.km,22):(x.type==='easy'?13:x.km+4);
+    let left=D;
+    const add=new Map(keep.map(x=>[x,0]));
+    for(let pass=0;pass<3&&left>0.4;pass++){
+      keep.forEach(x=>{ const room=cap(x)-(x.km+add.get(x)); if(room<=0||left<=0) return;
+        const share=Math.min(room,Math.max(0.5,Math.round(D*(x.km/K)*2)/2),left); add.set(x,add.get(x)+share); left-=share; });
+    }
+    keep.forEach(x=>{ const nk=Math.round((x.km+add.get(x))*2)/2; if(nk!==x.km){ const key='w'+wi+'_d'+x.day; a.sessionEdits[key]={...(a.sessionEdits[key]||{}),type:x.type,km:nk,editedAt:today()}; } });
+    drop.forEach(x=>{ a.sessionEdits['w'+wi+'_d'+x.day]={type:'rest',editedAt:today()}; });
+    rep.push(`W${wi+1}: ${keep.length} giorni, ${Math.round(total)} km${left>0.4?` (−${Math.round(left)} km non ripartibili)`:''}`);
+  });
+  activePid=prev; if(prev&&store[prev]) applySessionEdits();
+  return rep;
+}
+function applyBulkCalendar(){
+  const ids=bulkAthleteIds().filter(id=>document.getElementById('bkA_'+id)?.checked);
+  if(!ids.length){ showToast('Seleziona almeno un atleta',true); return; }
+  const g=id=>document.getElementById(id);
+  let days=null;
+  if(g('bkDaysOn').checked){
+    const t={}; for(let d=0;d<7;d++) t[d]=g('bkD'+d).value;
+    const run=Object.keys(t).filter(d=>['easy','medio','lungo','rep'].includes(t[d])).map(Number);
+    const cross=Object.keys(t).filter(d=>t[d]==='cross').map(Number);
+    const longs=run.filter(d=>t[d]==='lungo');
+    if(run.length<3||run.length>6){ showToast('Scegli da 3 a 6 giorni di corsa',true); return; }
+    if(longs.length!==1){ showToast('Serve esattamente un giorno di lungo',true); return; }
+    if(cross.length>1){ showToast('Un solo giorno di cross',true); return; }
+    const dayTypes={}; run.forEach(d=>dayTypes[d]=t[d]);
+    days={runDays:run,dayTypes,crossDay:cross.length?cross[0]:[0,1,2,3,4,5,6].find(d=>!run.includes(d)),longDay:longs[0]};
+  }
+  const testW=g('bkTestW').value.trim()?parseInt(g('bkTestW').value)-1:null;
+  const start=g('bkStart').value||null, peak=num(g('bkPeak').value)||null;
+  const vars=[g('bkV0').value,g('bkV1').value,g('bkV2').value];
+  if(!days&&testW===null&&!start&&!peak&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
+  if(!confirm(`Applicare le modifiche a ${ids.length} atleti?\n${ids.map(i=>'• '+store[i].name).join('\n')}`)) return;
+  const prevPid=activePid; const report=[]; let nEdits=0;
+  ids.forEach(id=>{
+    const a=store[id], notes=[];
+    if(days){ a.runDays=[...days.runDays]; a.dayTypes={...days.dayTypes}; a.crossDay=days.crossDay; a.garaTestDay=days.longDay; notes.push('giorni'); }
+    if(testW!==null){
+      const N=a.planKind==='rome'?15:14;
+      if(testW>=1&&testW<N-1){ a.garaTestWeek=testW; notes.push('mezza W'+(testW+1)); } else notes.push('mezza ignorata (settimana non valida)');
+    }
+    if(start){
+      const old=a.startDate||(a.planKind==='rome'?'2026-11-30':null);
+      if(a.raceAt&&old){ const d=(new Date(start)-new Date(old))/864e5; const r=new Date(a.raceAt); r.setDate(r.getDate()+Math.round(d)); a.raceAt=r.toISOString().slice(0,16); }
+      a.startDate=start; notes.push('inizio '+start.split('-').reverse().join('/'));
+    }
+    if(peak){
+      const N=a.planKind==='rome'?15:14;
+      if(a.planKind==='rome') a.planRules={kmEasy:10,kmMedio:14,kmRep:13,...(a.planRules||{}),longKm:romeLongKm(peak)};
+      else { setPlanContext(a); const cur=defaultLongs(a); cur[9]=Math.round(peak); a.planRules={kmEasy:10,kmMedio:14,kmRep:13,...(a.planRules||{}),longKm:cur}; }
+      notes.push('picco '+peak+' km');
+    }
+    if(vars.some(Boolean)){
+      const n=applyTemplateVariants(a,id,{rep:vars}); nEdits+=n; notes.push(n+' ripetute');
+    }
+    report.push(a.name+': '+notes.join(', '));
+  });
+  activePid=prevPid; saveStore(store); closeModal();
+  if(activePid&&store[activePid]) renderTab();
+  alert('Fatto.\n\n'+report.join('\n'));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ROME PLAN: a second, linked profile that starts the day after Florence
+// ═══════════════════════════════════════════════════════════════
+function florenceLogCheck(p){
+  const log=p.log||{}, rows=[], warns=[]; let race=null;
+  const planOk=plan&&plan.length&&store[activePid]===p;
+  Object.entries(log).forEach(([k,l])=>{
+    const m=/^w(\d+)_d(\d+)/.exec(k); if(!m||!l) return;
+    const wi=+m[1], day=+m[2], km=num(l.km)||0;
+    const sess=planOk&&plan[wi]?plan[wi].sessions.find(x=>x.day===day):null;
+    const isRaceLog=km>=40||(sess&&sess.type==='race'&&l.completed);
+    if(l.completed&&isRaceLog){ if(!race||wi>=race.wi) race={wi,day,km,l,k}; }
+    else if(l.completed&&km>=20) rows.push({wi,day,km,l,k,planned:sess?sess.km:null});
+  });
+  rows.sort((a,b)=>b.km-a.km);
+  if(!race) warns.push('Nessun log della gara (≥40 km): inserisci il tempo a mano.');
+  else{
+    if(race.km<41.5||race.km>43) warns.push(`Il log della gara ha ${race.km} km (attesi ≈42,2): il tempo è calcolato come ritmo × 42,195.`);
+    if(!parsePaceToSec(race.l.pace)) warns.push('Il log della gara non ha il ritmo medio: tempo non ricavabile.');
+    if(!race.l.hr) warns.push('Il log della gara non ha la FC media.');
+  }
+  rows.slice(0,6).forEach(r=>{
+    if(!parsePaceToSec(r.l.pace)) warns.push(`W${r.wi+1} ${r.km} km senza ritmo registrato.`);
+    if(r.planned&&Math.abs(r.km-r.planned)>5) warns.push(`W${r.wi+1}: registrati ${r.km} km, in piano ${r.planned} km.`);
+  });
+  // lunghi pianificati non completati
+  if(planOk) plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type==='lungo'&&wi<plan.length-2&&wi>=3){ const l=log['w'+wi+'_d'+x.day]; if(!l||!l.completed) warns.push(`W${wi+1}: il lungo da ${x.km} km non risulta completato.`); } }));
+  return {race,rows:rows.slice(0,6),warns:warns.slice(0,10)};
+}
+function florenceLogPanel(p){
+  const c=florenceLogCheck(p), d=l=>l.date?String(l.date).split('-').reverse().join('/'):'—';
+  const fmt=r=>`<tr><td>W${r.wi+1} · ${d(r.l)}</td><td>${r.km} km</td><td>${r.l.pace||'—'}/km</td><td>${r.l.hr||'—'} bpm</td><td>${'★'.repeat(r.l.feel||0)||'—'}</td></tr>`;
+  const raceRow=c.race?fmt(c.race).replace('<td>W','<td><b>Gara</b> W'):'';
+  const raceTime=c.race&&parsePaceToSec(c.race.l.pace)?` · tempo ricavato ${fmtHMS(Math.round(parsePaceToSec(c.race.l.pace)*42.195))}`:'';
+  return `<details style="margin-bottom:.6rem" open><summary style="font-size:.78rem;font-weight:700;cursor:pointer">Controllo dei log di Firenze${c.warns.length?` · <span style="color:#fbbf24">${c.warns.length} da verificare</span>`:' · <span style="color:#34d399">ok</span>'}</summary>
+    <table style="width:100%;font-size:.72rem;margin:.4rem 0;border-collapse:collapse;color:var(--txt2)"><tbody>${raceRow}${c.rows.map(fmt).join('')||'<tr><td>Nessun lungo ≥20 km registrato.</td></tr>'}</tbody></table>
+    ${raceTime?`<div style="font-size:.72rem;color:var(--txt3)">${raceTime.slice(3)}</div>`:''}
+    ${c.warns.length?`<ul style="margin:.3rem 0 0 1rem;padding:0;font-size:.72rem;color:#fbbf24">${c.warns.map(w=>`<li>${w}</li>`).join('')}</ul>`:''}
+  </details>`;
+}
+function florenceStats(p){
+  const log=p.log||{}; let race=null, maxLong=0; const wk={};
+  Object.entries(log).forEach(([k,l])=>{
+    if(!l||!l.completed) return;
+    const m=/^w(\d+)_d(\d+)/.exec(k); if(!m) return;
+    const km=num(l.km)||0, wi=+m[1];
+    wk[wi]=(wk[wi]||0)+km;
+    if(km>=40&&wi>=12&&l.pace){ const ps=parsePaceToSec(l.pace); if(ps) race={sec:Math.round(ps*42.195),km}; }
+    else if(km<40) maxLong=Math.max(maxLong,km);
+  });
+  const last=[9,10,11,12].map(w=>wk[w]).filter(v=>v>0);
+  return {raceSec:race?race.sec:null, maxLong:Math.round(maxLong), avgKm:last.length?Math.round(last.reduce((a,b)=>a+b,0)/last.length):null};
+}
+function rmDefType(p,d){
+  const rd=p.runDays||[0,2,4,6];
+  if(rd.includes(d)){ const t=(p.dayTypes||{})[d]||(p.dayTypes||{})[String(d)]; return ['easy','medio','lungo','rep'].includes(t)?t:'easy'; }
+  return (p.crossDay??1)===d?'cross':'rest';
+}
+function rmReadDays(){
+  const t={}; for(let d=0;d<7;d++) t[d]=el('rmD'+d).value;
+  const run=Object.keys(t).filter(d=>['easy','medio','lungo','rep'].includes(t[d])).map(Number);
+  const cross=Object.keys(t).filter(d=>t[d]==='cross').map(Number);
+  const longs=run.filter(d=>t[d]==='lungo');
+  if(run.length<3||run.length>6) return {err:'Scegli da 3 a 6 giorni di corsa'};
+  if(longs.length!==1) return {err:'Serve esattamente un giorno di lungo'};
+  if(cross.length>1) return {err:'Un solo giorno di cross'};
+  const dayTypes={}; run.forEach(d=>dayTypes[d]=t[d]);
+  return {runDays:run,dayTypes,crossDay:cross.length?cross[0]:(p0=>[0,1,2,3,4,5,6].find(d=>!run.includes(d)))(),longDay:longs[0]};
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODELLI DI PIANO ROMA
+// ═══════════════════════════════════════════════════════════════
+const ROME_TEMPLATES=[
+ {id:'bal',name:'Equilibrato',sub:'Alternanza di lunghi pesanti e leggeri',
+  long:[8,10,16,18,22,16,24,28,20,32,22,21,22,16,5], rules:{kmEasy:10,kmMedio:14,kmRep:13},
+  vars:{rep:[0,1,6],medio:[null,10,11],lungo:[null,16,16]},
+  pros:'Progressione regolare, buon compromesso tra carico e recupero.',cons:'Meno lavoro specifico a ritmo gara rispetto al modello "Ritmo gara".'},
+ {id:'res',name:'Recupero resistenza',sub:'Per chi è calato nel finale: più lunghi e volume',
+  long:[8,10,16,20,24,18,27,30,22,32,24,21,23,16,5], rules:{kmEasy:11,kmMedio:15,kmRep:12},
+  vars:{rep:[0,1,1],medio:[null,10,11],lungo:[null,16,18]},
+  pros:'Costruisce la resistenza specifica dove la gara è mancata: lunghi progressivi, volume più alto, blocchi a ritmo gara nel lungo.',cons:'Più chilometri e meno ripetute veloci: la velocità pura passa in secondo piano.'},
+ {id:'pru',name:'Prudente',sub:'Recupero più lungo, volume più basso',
+  long:[6,8,12,15,18,14,22,24,18,30,20,18,20,14,5], rules:{kmEasy:9,kmMedio:12,kmRep:11},
+  vars:{rep:[7,0,1],medio:[null,13,13],lungo:[null,15,16]},
+  pros:'Rischio di infortunio più basso dopo una maratona recente o un finale duro.',cons:'Margine di miglioramento più contenuto: difficile guadagnare molti s/km.'},
+ {id:'rg',name:'Ritmo gara',sub:'Più lavoro specifico per guadagnare s/km',
+  long:[8,10,16,19,23,17,26,29,21,32,23,21,23,16,5], rules:{kmEasy:10,kmMedio:15,kmRep:13},
+  vars:{rep:[0,2,3],medio:[null,10,12],lungo:[null,16,18]},
+  pros:'Soglia, medio e lunghi a ritmo maratona: il lavoro più utile per migliorare il tempo.',cons:'Richiede buona base e recupero: più impegnativo, meno margine di errore.'},
+ {id:'vol',name:'Volume alto',sub:'Più chilometri facili, qualità invariata',
+  long:[8,10,16,18,22,16,24,28,20,32,22,21,22,16,5], rules:{kmEasy:12,kmMedio:16,kmRep:14},
+  vars:{rep:[0,1,6],medio:[null,10,11],lungo:[null,16,16]},
+  pros:'Costruisce resistenza aerobica per chi regge già 60+ km a settimana.',cons:'Solo per atleti con una base già alta: altrimenti aumenta il rischio di sovraccarico.'}
+];
+function romeTplLongs(t,peak){
+  const f=(peak||32)/32;
+  return t.long.map((v,i)=>(i>=2&&i<=12)?Math.max(8,Math.round(v*f)):v).map((v,i)=>i===9?(peak||32):v);
+}
+function romaDiagnosis(p,st,v){
+  const out={items:[],sev:0,causes:[],fade:v?v.fade:null};
+  const log=p.log||{}; let longN=0, key=0, keyDone=0;
+  Object.entries(log).forEach(([k,l])=>{ const m=/^w(\d+)_d(\d+)/.exec(k); if(!m||!l||!l.completed) return; const km=num(l.km)||0; if(km>=28&&km<40) longN++; });
+  const planOk=plan&&plan.length&&store[activePid]===p;
+  if(planOk) plan.forEach((w,wi)=>{ if(wi<3||wi>12) return; w.sessions.forEach(x=>{ if(['lungo','medio','rep'].includes(x.type)){ key++; const l=log['w'+wi+'_d'+x.day]; if(l&&l.completed) keyDone++; } }); });
+  const hasLogs=Object.keys(log).length>3, adh=key?keyDone/key:null;
+  const f=out.fade;
+  if(f===null) out.items.push({t:'info',x:'Senza il passaggio al 30° km non posso valutare un eventuale cedimento: inseriscilo nel passo precedente per una diagnosi più precisa.'});
+  else if(f<=0.04) out.items.push({t:'ok',x:`Gara regolare: il ritmo è calato solo del ${(f*100).toFixed(1)}% nel finale. Non emerge una carenza di resistenza.`});
+  else{
+    out.sev=f>0.08?2:1;
+    const p30=v.t30?fmtPace(Math.round(v.t30/30)):'—', pf=fmtPace(Math.round(v.mpAct));
+    out.items.push({t:'warn',x:`Cedimento nel finale: ritmo ${p30}/km fino al 30° e ${(f*100).toFixed(1)}% più lento dopo (media finale ${pf}/km). ${out.sev===2?'Calo forte':'Calo marcato'}: la velocità c'era, è mancata la tenuta nel finale. Il riferimento per Roma è il ritmo del 30°.`});
+    if(!hasLogs){ out.causes.push('res'); out.items.push({t:'info',x:'Nessun log di Firenze (o troppo pochi): la causa è dedotta dal solo calo, quindi carenza di resistenza specifica.'}); }
+    else{
+      if(longN<2){ out.causes.push('long'); out.items.push({t:'warn',x:`Pochi lunghi da almeno 28 km nei log (${longN}): carenza di resistenza specifica. Roma avrà più lunghi progressivi e blocchi a ritmo maratona.`}); }
+      if(st.avgKm&&st.avgKm<50){ out.causes.push('vol'); out.items.push({t:'warn',x:`Volume basso nelle ultime 4 settimane prima della gara (${st.avgKm} km/sett.): serve più volume settimanale.`}); }
+      if(adh!==null&&adh<0.7){ out.causes.push('adh'); out.items.push({t:'warn',x:`Aderenza bassa sulle sessioni chiave (${Math.round(adh*100)}% completate): lavoro non eseguito, il piano parte più realistico.`}); }
+      if(!out.causes.length){ out.causes.push('res'); out.items.push({t:'info',x:'I log non mostrano carenze evidenti (lunghi, volume, aderenza): il calo può dipendere da ritmo di partenza, alimentazione o condizioni. Rinforzo comunque la resistenza specifica.'}); }
+    }
+  }
+  return out;
+}
+function romeTplRecommend(st,v,p){
+  const f=v?v.fade:null;
+  if(f!==null&&f>0.04){
+    const d=p?romaDiagnosis(p,st,v):{causes:[]};
+    const lab={long:'pochi lunghi',vol:'volume basso',adh:'aderenza bassa',res:'tenuta nel finale'};
+    return {id:'res',why:`Cedimento oltre il 4% dopo il 30° km (${(f*100).toFixed(1)}%): ${d.causes.map(c=>lab[c]).join(', ')||'carenza di resistenza'}.`};
+  }
+  if(st&&st.maxLong&&st.maxLong<28) return {id:'pru',why:'Il lungo massimo a Firenze è sotto i 28 km: base da consolidare.'};
+  if(st&&st.avgKm&&st.avgKm>=60&&v&&v.delta>=8) return {id:'rg',why:'Buon volume pre-gara e obiettivo di guadagno: conviene il lavoro specifico.'};
+  return {id:'bal',why:'Profilo senza segnali particolari: modello equilibrato.'};
+}
+function romePreview(tpl){
+  const p=store[activePid], t=ROME_TEMPLATES[tpl]; if(!p||!t) return null;
+  const dd=(typeof rmReadDays==='function'&&el('rmD0'))?rmReadDays():{err:1};
+  const rd=dd.err?(p.runDays||[0,2,4,6]):dd.runDays;
+  const peak=Math.max(20,Math.min(45,Math.round(num(el('rmPeak')?.value)||34)));
+  const saved={k:PLAN_KIND,n:PLAN_N,r:PLAN_RACE,s:START};
+  setPlanContext({planKind:'rome',startDate:'2026-11-30'});
+  let pl; try{
+    pl=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:rd,crossDay:dd.err?1:dd.crossDay,
+      garaTestWeek:11,garaTestDay:dd.err?rd[rd.length-1]:dd.longDay,dayTypes:dd.err?(p.dayTypes||{}):dd.dayTypes,
+      planRules:{longKm:romeTplLongs(t,peak),...t.rules},planKind:'rome',startDate:'2026-11-30'});
+  }finally{ PLAN_KIND=saved.k;PLAN_N=saved.n;PLAN_RACE=saved.r;START=saved.s; }
+  const vol=pl.map(w=>w.sessions.reduce((a,x)=>a+(x.type==='race'?0:(x.km||0)),0));
+  return {vol,long:longsOfPlan(pl),total:vol.reduce((a,b)=>a+b,0),pl};
+}
+function romaTplHtml(){
+  const sel=window._romaTpl??0, rec=window._romaRec||{};
+  const cards=ROME_TEMPLATES.map((t,i)=>{
+    const pv=romePreview(i); if(!pv) return '';
+    const mx=Math.max(...pv.vol,1);
+    const bars=pv.vol.map((v,w)=>`<div title="W${w+1}: ${Math.round(v)} km · lungo ${pv.long[w]||0} km" style="flex:1;background:${i===sel?'var(--accent)':'var(--b2)'};height:${Math.max(3,Math.round(v/mx*36))}px;border-radius:1px"></div>`).join('');
+    return `<div onclick="romaPickTpl(${i})" style="cursor:pointer;border:1px solid ${i===sel?'var(--accent)':'var(--b1)'};background:${i===sel?'color-mix(in srgb,var(--accent) 8%,transparent)':'transparent'};border-radius:6px;padding:.6rem .7rem">
+      <div style="display:flex;justify-content:space-between;gap:.4rem"><b style="font-size:.84rem">${t.name}</b>${rec.id===t.id?'<span style="font-size:.62rem;color:var(--accent);border:1px solid var(--accent);border-radius:3px;padding:0 .3rem">consigliato</span>':''}</div>
+      <div style="font-size:.7rem;color:var(--txt3);margin-bottom:.35rem">${t.sub}</div>
+      <div style="display:flex;align-items:flex-end;gap:2px;height:38px;margin-bottom:.3rem">${bars}</div>
+      <div style="font-size:.68rem;color:var(--txt2);font-family:'DM Mono',monospace">${Math.round(pv.total)} km tot · picco sett. ${Math.round(Math.max(...pv.vol))} km · lungo max ${Math.max(...pv.long)} km</div>
+      ${i===sel?`<div style="font-size:.7rem;color:var(--txt2);margin-top:.35rem">✓ ${t.pros}<br><span style="color:var(--txt3)">△ ${t.cons}</span></div>`:''}
+    </div>`;
+  }).join('');
+  return `<div class="field-label" style="margin-bottom:.3rem">Modello di piano</div>
+    ${rec.why?`<div style="font-size:.72rem;color:var(--txt3);margin-bottom:.4rem">Consigliato per questo atleta: <b>${(ROME_TEMPLATES.find(t=>t.id===rec.id)||{}).name}</b> — ${rec.why}</div>`:''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.5rem;margin-bottom:.8rem">${cards}</div>`;
+}
+function romaPickTpl(i){ window._romaTpl=i; window._romaManual=true; const h=document.getElementById('rmTplBox'); if(h) h.innerHTML=romaTplHtml(); }
+
+const ROMA_STEPS=['Gara di Firenze','Diagnosi','Obiettivo','Modello di piano','Giorni e recupero','Riepilogo'];
+function openRomaPlan(){
+  const p=store[activePid];
+  if(!p) return;
+  if(p.planKind==='rome'){ showToast('Questo è già un piano Roma',true); return; }
+  const st=florenceStats(p), prof=PROFILES_DEF[p.profileKey||'intermediate'];
+  const peak=34; // lungo di picco proposto sempre a 34 km (modificabile)
+  window._romaSt=st; window._romaStep=0; window._romaManual=false;
+  const sel=(d)=>[['rest','Riposo'],['cross','Cross'],['easy','Facile'],['medio','Medio'],['lungo','Lungo'],['rep','Ripetute']].map(([v,l])=>`<option value="${v}"${rmDefType(p,d)===v?' selected':''}>${l}</option>`).join('');
+  el('modalBox').innerHTML=`
+    <div class="modal-header"><div>
+      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">Piano Roma · 14 marzo 2027</div>
+      <div style="font-size:.78rem;color:var(--txt3)">${p.name} · 15 settimane dal 30/11/2026 · Firenze resta intatto</div></div>
+      <button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div id="rmStepBar" style="display:flex;gap:.3rem;margin-bottom:.8rem"></div>
+    <div id="rmStepTitle" style="font-size:.95rem;font-weight:700;margin-bottom:.6rem"></div>
+    <div style="max-height:58vh;overflow:auto;padding-right:.3rem">
+    <div data-rmstep="0">
+      <div class="form-grid" style="margin-bottom:.6rem">
+        <div><label class="field-label">Tempo fatto a Firenze (h:mm:ss)</label>
+          <input class="text-input" id="rmTime" value="${st.raceSec?fmtHMS(st.raceSec):''}" placeholder="3:31:20" oninput="romaCalc()"></div>
+        <div><label class="field-label">Passaggio al 30° km (h:mm:ss)</label>
+          <input class="text-input" id="rmT30" value="" placeholder="2:30:00" oninput="romaCalc()"></div>
+      </div>
+      <div style="font-size:.74rem;color:var(--txt3);margin-bottom:.6rem">${st.raceSec?'Tempo letto dal log della gara. ':'Nessun log della gara trovato: inserisci il tempo. '}Il passaggio al 30° km permette di capire se c'è stato un cedimento nel finale: se il ritmo fino al 30° è molto migliore di quello finale, nel piano si recupera la resistenza che è mancata.</div>
+      ${florenceLogPanel(p)}
+    </div>
+    <div data-rmstep="1"><div id="rmDiag"></div></div>
+    <div data-rmstep="2">
+      <div class="form-grid" style="margin-bottom:.6rem">
+        <div><label class="field-label">Più veloce di (s/km)</label>
+          <input class="text-input" id="rmDelta" type="text" inputmode="numeric" value="10" oninput="romaCalc()"></div>
+        <div><label class="field-label">Lungo di picco Roma (km)</label>
+          <input class="text-input" id="rmPeak" type="text" inputmode="numeric" value="${peak}" oninput="romaCalc()"></div>
+      </div>
+      <div id="rmOut" style="font-size:.82rem;line-height:1.6;color:var(--txt2);min-height:4.5rem"></div>
+    </div>
+    <div data-rmstep="3"><div id="rmTplBox"></div></div>
+    <div data-rmstep="4">
+      <div class="field-label" style="margin-bottom:.3rem">Giorni di corsa in recupero e ripresa (W1–W3)</div>
+      <select class="text-input" id="rmRecDays" style="margin-bottom:.2rem"><option value="0">Tutti i giorni previsti (4)</option><option value="3">3 giorni, stessi km settimanali</option><option value="2">2 giorni, stessi km settimanali</option></select>
+      <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.7rem">Con meno giorni i km tolti passano sulle sessioni tenute (le facili fino a 13 km). Dopo una maratona vuol dire sessioni più lunghe: usa il 2–3 solo se l'atleta recupera bene.</div>
+      <div class="field-label" style="margin-bottom:.3rem">Giorni della settimana</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.4rem">${[0,1,2,3,4,5,6].map(d=>`<div><div style="font-size:.7rem;color:var(--txt3)">${DAYS_L[d]}</div><select class="text-input" id="rmD${d}" style="padding:.35rem" onchange="romaCalc()">${sel(d)}</select></div>`).join('')}</div>
+    </div>
+    <div data-rmstep="5"><div id="rmSummary" style="font-size:.82rem;line-height:1.7;color:var(--txt2)"></div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal()">Annulla</button>
+      <button class="modal-btn cancel" id="rmBack" onclick="romaStep(-1)">Indietro</button>
+      <button class="modal-btn save" id="rmNext" onclick="romaStep(1)">Avanti</button>
+    </div>`;
+  el('modal').classList.remove('hidden');
+  window._romaTpl=0; window._romaRec=romeTplRecommend(st,romaVals(),p);
+  window._romaTpl=Math.max(0,ROME_TEMPLATES.findIndex(t=>t.id===window._romaRec.id));
+  romaCalc(); romaShowStep();
+}
+function romaShowStep(){
+  const n=window._romaStep||0;
+  document.querySelectorAll('[data-rmstep]').forEach(d=>{ d.style.display=(+d.dataset.rmstep===n)?'':'none'; });
+  const bar=document.getElementById('rmStepBar'); if(bar) bar.innerHTML=ROMA_STEPS.map((_,i)=>`<div style="flex:1;height:3px;border-radius:2px;background:${i<=n?'var(--accent)':'var(--b2)'}"></div>`).join('');
+  const t=document.getElementById('rmStepTitle'); if(t) t.textContent=`${n+1}/${ROMA_STEPS.length} · ${ROMA_STEPS[n]}`;
+  const b=document.getElementById('rmBack'), nx=document.getElementById('rmNext');
+  if(b) b.style.visibility=n===0?'hidden':'visible';
+  if(nx){ nx.textContent=n===ROMA_STEPS.length-1?'Crea piano Roma':'Avanti'; }
+  if(n===1||n===3||n===5) romaCalc();
+  if(n===5){ const sm=document.getElementById('rmSummary'); if(sm) sm.innerHTML=romaSummaryHtml(); }
+}
+function romaStep(d){
+  const n=window._romaStep||0;
+  if(d>0){
+    if(n===0&&!romaVals()){ showToast('Inserisci un tempo valido',true); return; }
+    if(n===4){ const dd=rmReadDays(); if(dd.err){ showToast(dd.err,true); return; } }
+    if(n===ROMA_STEPS.length-1){ createRomaPlan(); return; }
+  }
+  window._romaStep=Math.max(0,Math.min(ROMA_STEPS.length-1,n+d));
+  romaShowStep();
+}
+function romaSummaryHtml(){
+  const v=romaVals(), p=store[activePid]; if(!v) return '';
+  const tp=ROME_TEMPLATES[window._romaTpl||0], dd=rmReadDays(), rd=parseInt(el('rmRecDays').value)||0;
+  const peak=Math.round(num(el('rmPeak').value)||34), pv=romePreview(window._romaTpl||0);
+  const dg=romaDiagnosis(p,window._romaSt||{},v);
+  return `<div><b>Obiettivo:</b> ${fmtGoal(v.goalMin)} (ritmo ${fmtPace(Math.round(v.goalMin*60/42.195))}/km), riferimento Firenze ${fmtPace(Math.round(v.mp))}/km${v.fade!==null&&v.fade>0.04?' (ritmo del 30° km)':''}</div>
+    <div><b>Modello:</b> ${tp.name} — ${tp.sub}</div>
+    <div><b>Lungo di picco:</b> ${peak} km · <b>totale:</b> ${pv?Math.round(pv.total):'—'} km in 15 settimane</div>
+    <div><b>Giorni:</b> ${dd.err?'—':dd.runDays.map(d=>DAYS_L[d].slice(0,3)+' '+({easy:'facile',medio:'medio',lungo:'lungo',rep:'ripetute'})[dd.dayTypes[d]]).join(', ')}${dd.err?'':` · cross ${DAYS_L[dd.crossDay].slice(0,3)}`}</div>
+    <div><b>Recupero W1–W3:</b> ${rd?rd+' giorni di corsa':'giorni invariati'}</div>
+    ${dg.sev?`<div style="margin-top:.5rem;color:#c0a672">△ Cedimento nel finale di Firenze: il piano rinforza la resistenza specifica (${dg.causes.join(', ')}).</div>`:''}`;
+}
+
+function romaVals(){
+  const sec=parseHMS(el('rmTime').value), d=num(el('rmDelta').value);
+  if(!sec||sec<9000||sec>26000||!(d>=0)) return null;
+  const t30=parseHMS((el('rmT30')||{}).value||'');
+  let mpAct=sec/42.195, mp=mpAct, fade=null, pot=null;
+  if(t30&&t30>6000&&t30<sec-600){
+    const p1=t30/30, p2=(sec-t30)/12.195; fade=p2/p1-1;
+    // gara regolare fino al 30°, poi calo: il riferimento è il ritmo tenuto fino al 30° km
+    if(fade>0.04&&p1<mpAct){ pot=p1; mp=p1; }
+  }
+  const mpR=mp-d, goalSec=mpR*42.195;
+  return {sec,delta:d,mp,mpAct,fade,pot,t30:t30||null,mpR,goalSec,goalMin:Math.round(goalSec/60),saved:sec-goalSec};
+}
+function romaDiagHtml(){
+  const v=romaVals(), p=store[activePid]; if(!v) return '<div style="font-size:.8rem;color:var(--txt3)">Torna al passo 1 e inserisci il tempo di Firenze.</div>';
+  const d=romaDiagnosis(p,window._romaSt||{},v), col={ok:'#7fa893',warn:'#c0a672',info:'var(--txt3)'};
+  return d.items.map(it=>`<div style="display:flex;gap:.5rem;font-size:.8rem;line-height:1.5;color:var(--txt2);margin-bottom:.5rem"><span style="color:${col[it.t]};flex:none">${it.t==='ok'?'✓':it.t==='warn'?'△':'ⓘ'}</span><span>${it.x}</span></div>`).join('');
+}
+function romaCalc(){
+  const v=romaVals(), out=el('rmOut');
+  { const dg=document.getElementById('rmDiag'); if(dg) dg.innerHTML=romaDiagHtml(); }
+  { const b=document.getElementById('rmTplBox'); if(b){ try{ window._romaRec=romeTplRecommend(window._romaSt,v,store[activePid]); if(!window._romaManual){ const ix=ROME_TEMPLATES.findIndex(t=>t.id===window._romaRec.id); if(ix>=0) window._romaTpl=ix; } b.innerHTML=romaTplHtml(); }catch(e){} } }
+  if(!v){ out.innerHTML='Inserisci il tempo di Firenze (es. 3:31:20) per calcolare l\'obiettivo.'; return; }
+  const effMp=Math.round(v.goalMin*60/42.195);
+  const fadeTxt=v.fade===null?'':(v.pot&&v.mp<v.mpAct
+      ?`<span style="color:#fbbf24">Calo nel finale: +${(v.fade*100).toFixed(1)}% di ritmo dopo il 30° km. Come riferimento uso il ritmo tenuto fino al 30° km: ${fmtPace(Math.round(v.mp))}/km (sul tempo finale sarebbe ${fmtPace(Math.round(v.mpAct))}/km). Il lavoro sul lungo e sul ritmo gara conterà più della velocità.</span><br>`
+      :`<span style="color:var(--txt3)">Gara regolare (calo ${(v.fade*100).toFixed(1)}%): uso il tempo reale.</span><br>`);
+  out.innerHTML=fadeTxt+`Ritmo maratona Firenze: <b style="color:var(--txt)">${fmtPace(Math.round(v.mp))}/km</b><br>
+    Ritmo maratona Roma: <b style="color:var(--accent)">${fmtPace(Math.round(v.mpR))}/km</b> → obiettivo <b style="color:var(--txt)">${fmtHMS(v.goalSec)}</b> (${fmtHMS(v.saved).replace(/^0:/,'')} in meno, circa ${(v.saved/v.sec*100).toFixed(1)}%)<br>
+    <span style="font-size:.74rem;color:var(--txt3)">Nell'app l'obiettivo è al minuto: verrà impostato ${fmtGoal(v.goalMin)} (ritmo ${fmtPace(effMp)}/km).</span>`;
+}
+function createRomaPlan(){
+  const v=romaVals();
+  if(!v){ showToast('Inserisci un tempo valido',true); return; }
+  const p=store[activePid], st=window._romaSt||{};
+  const peak=Math.max(20,Math.min(45,Math.round(num(el('rmPeak').value)||34)));
+  const dd=rmReadDays(); if(dd.err){ showToast(dd.err,true); return; }
+  const rd=dd.runDays, pid='a'+Date.now().toString(36), tp=ROME_TEMPLATES[window._romaTpl||0];
+  store[pid]={
+    name:`${p.name} · Roma`, profileKey:p.profileKey||'intermediate', goalMin:v.goalMin,
+    runDays:[...rd], crossDay:dd.crossDay,
+    garaTestWeek:11, garaTestDay:dd.longDay,
+    dayTypes:dd.dayTypes,
+    planRules:{longKm:romeTplLongs(tp,peak),...tp.rules},
+    planKind:'rome', startDate:'2026-11-30',
+    raceAt:'2027-03-14T08:30', raceName:'Maratona di Roma',
+    log:{}, sessionEdits:{}, activities:[],
+    roma:{fromPid:activePid,fromName:p.name,florenceSec:Math.round(v.sec),deltaSec:v.delta,
+          florenceMp:Math.round(v.mp),romeMp:Math.round(v.mpR),goalSec:Math.round(v.goalSec),
+          template:tp.id,peakLong:peak,fade:v.fade,t30:v.t30,maxLong:st.maxLong||null,avgKm:st.avgKm||null},
+    createdAt:today()
+  };
+  const nv=applyTemplateVariants(store[pid],pid,tp.vars);
+  const recN=parseInt(el('rmRecDays')?.value)||0;
+  const recRep=recN?compactRecoveryWeeks(store[pid],pid,recN,[0,1,2]):[];
+  if(recRep.length) store[pid].roma.recoveryDays=recN;
+  saveStore(store); closeModal();
+  selectProfile(pid);
+  showToast(`🏛 Piano Roma "${tp.name}" creato: obiettivo ${fmtGoal(v.goalMin)} · ${nv} varianti`);
+}
+function renderRomaInfo(){
+  const p=store[activePid]; if(!p||p.planKind!=='rome') return '';
+  const r=p.roma||{};
+  const long=(p.planRules&&p.planRules.longKm)||romeLongKm(32);
+  return `<div class="adh-chart" style="margin-bottom:1.25rem">
+    <div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem">🏛 Maratona di Roma · domenica 14 marzo 2027</div>
+    <div style="font-size:.76rem;color:var(--txt2);line-height:1.6">
+      ${r.florenceSec?`Firenze ${fmtHMS(r.florenceSec)} (${fmtPace(r.florenceMp)}/km) → Roma obiettivo <b style="color:var(--txt)">${fmtGoal(p.goalMin)}</b>, ritmo <b style="color:var(--accent)">${fmtPace(Math.round((p.goalMin||210)*60/42.195))}/km</b> (−${r.deltaSec} s/km).<br>`:''}
+      <b>W1–2</b> recupero dopo la maratona, <b>W3</b> ripresa, <b>W4–9</b> sviluppo con lunghi alternati (pesanti e più leggeri), <b>W10</b> picco (${long[9]} km, 1/2), <b>W12</b> mezza test (21/2), <b>W14</b> scarico, <b>W15</b> gara.
+      ${r.fromName?`<br><span style="color:var(--txt3)">Partenza dal lavoro già fatto per Firenze${r.maxLong?` (lungo massimo ${r.maxLong} km`:''}${r.avgKm?`, ~${r.avgKm} km/sett. prima della gara`:''}${r.maxLong?')':''}: il volume si ricostruisce in poche settimane e il tempo va su qualità e ritmo gara.</span>`:''}
+    </div></div>`;
+}
 
 // ─── LOG CHECK: missing km and dates that don't match the planned day ───
 function findLogIssues(p){
@@ -2026,7 +2993,7 @@ function openLogCheck(){
   window._lcList=list;
   el('modalBox').innerHTML=`
     <div class="modal-header"><div>
-      <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800">Controllo log</div>
+      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:800">Controllo log</div>
       <div style="font-size:.78rem;color:var(--txt3)">${p.name} · ${list.length} da controllare</div></div>
       <button class="modal-close" onclick="closeModal()">✕</button></div>
     <div style="font-size:.76rem;color:var(--txt2);margin-bottom:.5rem">Proposta: km e data previsti dal piano per quel giorno. Puoi modificarli prima di salvare.</div>
@@ -2100,7 +3067,7 @@ function planDrop(e,wi,day){
   const snap=(w,d)=>{
     const x=plan[w]?.sessions.find(q=>q.day===d);
     if(!x||x.type==='rest') return {type:'rest'};
-    return {type:x.type,km:x.km,dur:x.dur,desc:x.desc||'',zone:x.zone,special:x.special||'',crossMode:x.crossMode,fcTarget:x.fcTarget};
+    return {type:x.type,km:x.km,dur:x.dur,desc:x.desc||'',zone:x.zone,special:x.special||'',crossMode:x.crossMode,fcTarget:x.fcTarget,addons:x.addons};
   };
   const a=snap(src.wi,src.day), b=snap(wi,day);
   if(a.type==='rest'&&b.type==='rest') return;
@@ -2152,6 +3119,7 @@ function renderSessionCell(s,wi){
     </div>
     ${kmHtml}
     <div class="s-desc">${s.desc}</div>
+    ${addonChips(s)}
     ${paceHtml}
     ${lData}
     ${!lg?'<div class="s-cta">clicca per registrare →</div>':''}
@@ -2240,7 +3208,7 @@ function renderDashboard(){
     {label:'Sessioni Completate',val:completed.length+'',sub:`${skipped.length} saltate`,ring:null},
     {label:'Sensazione Media',val:avgFeel,sub:'su scala 1–5',ring:null},
     {label:'Miglior Ritmo',  val:bestPace,sub:'min/km (miglior corsa)',ring:null,mono:true},
-    {label:'Ritmo MP Attuale',val:fmtPace(zz.mp.lo),sub:fmtGoal(p.goalMin||210)+' obiettivo',ring:null,mono:true,color:'#ff5c35'},
+    {label:'Ritmo MP Attuale',val:fmtPace(zz.mp.lo),sub:fmtGoal(p.goalMin||210)+' obiettivo',ring:null,mono:true,color:'#6f9bd1'},
   ].map(s=>`
     <div class="stat-card">
       ${s.ring!==null?buildRing(s.ring,22,3.5,s.color||'#38bdf8',s.ring+'%'):'<div style="width:44px"></div>'}
@@ -2258,13 +3226,13 @@ function renderDashboard(){
     const pct=wS.length?Math.min(1,wL.length/wS.length):0;
     const isCur=week.wi===currentWeekIdx();
     return `<div class="adh-bar-wrap">
-      <div class="adh-bar" style="background:${pct>0?'#ff5c35':'#1e1e28'};height:${Math.max(pct*64,2)}px;opacity:${pct===0?0.3:1};${isCur?'box-shadow:0 0 6px #ff5c35':''}"></div>
-      <span class="adh-bar-lbl" style="color:${isCur?'#ff5c35':'#3a3a4a'}">${week.label}</span>
+      <div class="adh-bar" style="background:${pct>0?'#6f9bd1':'#1e1e28'};height:${Math.max(pct*64,2)}px;opacity:${pct===0?0.3:1};${isCur?'box-shadow:0 0 6px #6f9bd1':''}"></div>
+      <span class="adh-bar-lbl" style="color:${isCur?'#6f9bd1':'#3a3a4a'}">${week.label}</span>
     </div>`;
   }).join('');
 
   el('dashContent').innerHTML=`
-    <h2 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">Statistiche · ${p.name}</h2>
+    <h2 style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">Statistiche · ${p.name}</h2>
     <div class="stats-grid">${statCards}</div>
     <div class="adh-chart">
       <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.15em;color:var(--txt3)">Aderenza per Settimana</div>
@@ -2343,7 +3311,7 @@ function renderHistory(){
   const log=store[activePid].log||{};
   const entries=Object.entries(log).sort((a,b)=>b[0].localeCompare(a[0]));
   if(!entries.length){
-    el('histContent').innerHTML=`<h2 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.5rem">Diario Allenamenti</h2>
+    el('histContent').innerHTML=`<h2 style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.5rem">Diario Allenamenti</h2>
       <div class="empty-state"><div class="empty-icon">📋</div>Nessun allenamento registrato ancora.<br>Clicca su una sessione nel piano per iniziare.</div>`;
     return;
   }
@@ -2375,7 +3343,7 @@ function renderHistory(){
       <button class="log-del" onclick="event.stopPropagation();deleteLog('${key}')">🗑</button>
     </div>`;
   }).join('');
-  el('histContent').innerHTML=`<h2 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">Diario Allenamenti</h2>${paceHrPanel()}<div class="log-list">${items}</div>`;
+  el('histContent').innerHTML=`<h2 style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">Diario Allenamenti</h2>${paceHrPanel()}<div class="log-list">${items}</div>`;
   requestAnimationFrame(drawPaceHrChart);
 }
 
@@ -2396,7 +3364,7 @@ function openLog(key,wi,day){
     <div class="modal-header">
       <div>
         <div style="font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:${sm.color};margin-bottom:.2rem">${sm.label}</div>
-        <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800">Registra allenamento</div>
+        <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:800">Registra allenamento</div>
         <div style="font-size:.78rem;color:var(--txt3)">W${wi+1} · ${DAYS_L[day]}${key!==baseKey(key)?' · sessione extra':''}</div>
       </div>
       <button class="modal-close" onclick="closeModal()">✕</button>
@@ -2536,9 +3504,7 @@ function deleteLog(key){
 
 
 // Close modal on overlay click (one-time, safe)
-document.getElementById('modal').addEventListener('click',e=>{
-  if(e.target===document.getElementById('modal')) closeModal();
-});
+// Il modale NON si chiude più cliccando fuori (evita perdite di dati): usa ✕ o Annulla
 
 // ═══════════════════════════════════════════════════════════════
 // ATHLETE MENU
@@ -2566,14 +3532,15 @@ function editAthleteSettings(){
   const p=store[activePid];
   const runDays=p.runDays||[0,2,4,6];
   wizStep=0;
-  const defaultLong=[20,21,24,17,26,28,30,16,21,PROFILES_DEF[p.profileKey||'intermediate'].peakLong,23,17,10,5];
+  const defaultLong=p.planKind==='rome'?romeLongKm(PROFILES_DEF[p.profileKey||'intermediate'].peakLong):[20,21,24,17,26,28,30,16,21,PROFILES_DEF[p.profileKey||'intermediate'].peakLong,23,17,10,5];
   wizCfg={
+    planKind:p.planKind,
     name:p.name||'',
     profileKey:p.profileKey||'intermediate',
     goalMin:p.goalMin||210,
     runDays,
     crossDay:p.crossDay??1,
-    garaTestWeek:p.garaTestWeek??8,
+    garaTestWeek:p.garaTestWeek??(p.planKind==='rome'?11:8),
     garaTestDay:runDays.includes(p.garaTestDay??6)?(p.garaTestDay??6):runDays[runDays.length-1],
     dayTypes:p.dayTypes||{},
     planRules:{
@@ -2601,7 +3568,7 @@ function confirmDeleteProfile(){
     <div class="modal-header">
       <div>
         <div style="font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:#f87171;margin-bottom:.2rem">⚠ Eliminazione atleta</div>
-        <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800">Conferma eliminazione</div>
+        <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:800">Conferma eliminazione</div>
       </div>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
@@ -2849,7 +3816,7 @@ function importOneJSON(input){
       saveStore(store);
       input.value='';
       plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{}});
+        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
       zones=calcZones(p.goalMin||210);
       renderTopbar();
       renderTab();
@@ -2878,8 +3845,8 @@ function openSessionAction(key,wi,day){
     <div class="modal-header" style="margin-bottom:1rem">
       <div>
         <div style="font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:${sm.color};margin-bottom:.2rem">${sm.label} · W${wi+1} ${DAYS_L[day]}</div>
-        <div style="font-family:'Syne',sans-serif;font-size:1.15rem;font-weight:800">${session.type==='rest'?'Giorno di riposo':`${session.special||sm.label} — ${session.km===42.195?'42.2':session.km||''} ${session.type!=='cross'?'km':session.dur+'min'}`}</div>
-        <div style="font-size:.75rem;color:var(--txt2);margin-top:.15rem">${session.desc||''}</div>
+        <div style="font-family:'Inter',sans-serif;font-size:1.15rem;font-weight:800">${session.type==='rest'?'Giorno di riposo':`${session.special||sm.label} — ${session.km===42.195?'42.2':session.km||''} ${session.type!=='cross'?'km':session.dur+'min'}`}</div>
+        <div style="font-size:.75rem;color:var(--txt2);margin-top:.15rem;white-space:pre-line">${descWithAddons(session)}</div>
       </div>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
@@ -2921,6 +3888,7 @@ function openSessionEditor(key,wi,day){
     desc:   existing.desc   || session.desc || '',
     zone:   existing.zone   || session.zone || 'easy',
     special:existing.special|| session.special||'',
+    addons: existing.addons!==undefined?existing.addons:(session.addons||[]),
   };
 
   const typeOpts=['easy','rep','medio','lungo','cross','rest','test','race'];
@@ -2937,7 +3905,7 @@ function openSessionEditor(key,wi,day){
     <div class="modal-header">
       <div>
         <div style="font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:${sm.color};margin-bottom:.2rem">✏ MODIFICA SESSIONE</div>
-        <div style="font-family:'Syne',sans-serif;font-size:1.15rem;font-weight:800">W${wi+1} · ${DAYS_L[day]}</div>
+        <div style="font-family:'Inter',sans-serif;font-size:1.15rem;font-weight:800">W${wi+1} · ${DAYS_L[day]}</div>
       </div>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
@@ -2975,6 +3943,10 @@ function openSessionEditor(key,wi,day){
       <div class="editor-section-title">Descrizione</div>
       <div class="editor-row single">
         <div>
+          <label class="field-label">Variante allenamento</label>
+          ${variantSelect("modalApplyVariant(this.value);this.value=''",wi,day,cur.type,cur.km)}
+          ${customRepHtml('modal',wi,day)}
+          <label class="field-label" style="margin-top:.5rem">Descrizione</label>
           <textarea class="text-input" id="editDesc" rows="2" placeholder="Dettagli allenamento…">${cur.desc}</textarea>
         </div>
       </div>
@@ -2987,6 +3959,16 @@ function openSessionEditor(key,wi,day){
           <input class="text-input" id="editSpecial" value="${cur.special}" placeholder="es. 🏔 PICCO o lascia vuoto">
         </div>
       </div>
+    </div>
+
+    <div class="editor-section">
+      <div class="editor-section-title">Lavori aggiuntivi (forza, pliometria…)</div>
+      ${ADDONS.map(a=>{const on=(cur.addons||[]).find(x=>x.id===a.id);return `
+        <div style="margin-bottom:.45rem">
+          <label style="display:flex;align-items:center;gap:.45rem;font-size:.82rem;cursor:pointer">
+            <input type="checkbox" id="ea_${a.id}" ${on?'checked':''} onchange="document.getElementById('et_${a.id}').style.display=this.checked?'block':'none'"> ${a.icon} <b>${a.label}</b></label>
+          <textarea class="text-input" id="et_${a.id}" rows="2" style="margin-top:.25rem;${on?'':'display:none'}">${(on?(on.text||a.text):a.text).replace(/</g,'&lt;')}</textarea>
+        </div>`;}).join('')}
     </div>
 
     <div class="modal-actions">
@@ -3025,6 +4007,7 @@ function saveSessionEdit(edKey,wi,day){
     desc:    el('editDesc')?.value||'',
     zone:    el('editZone')?.value||'easy',
     special: el('editSpecial')?.value||'',
+    addons:  ADDONS.filter(a=>el('ea_'+a.id)?.checked).map(a=>({id:a.id,text:el('et_'+a.id)?.value||a.text})),
     editedAt:today(),
   };
   // Remove undefined
@@ -3283,6 +4266,11 @@ function renderEditorPanel(session, wi, day, selectedCount=1) {
         </select>
       </div>
       <div class="ed-field">
+        <label>Variante allenamento</label>
+        ${variantSelect(`edApplyVariant(${wi},${day},this.value);this.value=''`,wi,day,session.type,session.km)}
+        ${customRepHtml('panel',wi,day)}
+      </div>
+      <div class="ed-field">
         <label>Descrizione</label>
         <textarea class="ed-input" rows="3" id="edDescInput"
           onchange="edSetDesc(${wi},${day},this.value)">${session.desc||''}</textarea>
@@ -3292,6 +4280,7 @@ function renderEditorPanel(session, wi, day, selectedCount=1) {
         <input class="ed-input" id="edSpecialInput" value="${session.special||''}" placeholder="es. 🏔 PICCO"
           onchange="edSetSpecial(${wi},${day},this.value)">
       </div>
+      ${addonsPanelHtml(session,wi,day)}
       ` : '<div style="color:var(--txt3);font-size:.8rem;padding:.5rem 0">Giorno di riposo — cambia tipo per aggiungere un allenamento</div>'}
     </div>
     <div class="ed-panel-actions">
@@ -3312,6 +4301,7 @@ function edGetOrCreateEdit(wi, day) {
       desc:    session?.desc,
       zone:    session?.zone,
       special: session?.special || '',
+      addons:  session?.addons ? session.addons.map(a=>({...a})) : undefined,
     };
   }
   return edStagedEdits[`w${wi}_d${day}`];
@@ -3335,6 +4325,145 @@ function edSetDur(wi, day, v) {
 }
 function edSetZone(wi, day, v) {
   edApplyToSelection(wi,day,e=>{ e.zone = v; });
+}
+
+// Varianti selezionabili: ognuna ha gruppo, carico (1 leggero–3 duro), fasi adatte e intervallo di km
+const WO_VARIANTS=[
+ // g, nome, descrizione (con ritmi {5K} {10K} {H} {T} {M}), carico, fasi, kmMin, kmMax, punteggio per fase [base,sviluppo,specifica], motivo
+ ['Ripetute','6×1000 m (rec. 90")','2 km risc. + 6×1000m a {10K} (rec. 90") + 2 km def.',2,[0,1,2],9,15,[3,2,1],'sviluppa VO₂max ed economia di corsa: è il lavoro di base della fase iniziale',11],
+ ['Ripetute','5×1000 m (rec. 2\')','2 km risc. + 5×1000m a {10K}–{H} (rec. 2\') + 2 km def.',2,[0,1,2],9,14,[2,2,1],'stimolo aerobico ad alta intensità con recupero più lungo, meno costo muscolare',10],
+ ['Ripetute','4×2000 m (rec. 90")','3 km risc. + 4×2000m a {T} (rec. 90") + 3 km def.',3,[1,2],12,18,[1,3,2],'lavoro a soglia: alza il ritmo sostenibile, il fattore che incide di più sul tempo in maratona',15],
+ ['Ripetute','3×3000 m (rec. 2\')','3 km risc. + 3×3000m a {H} (rec. 2\') + 2 km def.',3,[2],13,18,[0,0,3],'ritmo mezza maratona: ponte tra la soglia e il ritmo maratona nella fase specifica',15],
+ ['Ripetute','8×400 m veloci','3 km risc. + 8×400m a {5K} (rec. 400m trotto) + 2 km def.',2,[0,1],8,12,[3,1,0],'richiamo neuromuscolare e economia di corsa con poco costo di recupero',11],
+ ['Ripetute','10×600 m','3 km risc. + 10×600m a {5K}–{10K} (rec. 200m trotto) + 2 km def.',2,[0,1],9,13,[2,1,0],'volume di qualità veloce in segmenti brevi, sostenibile in fase di base',13],
+ ['Ripetute','Piramide 1-2-3-2-1 km','3 km risc. + piramide 1-2-3-2-1 km a {T} (rec. 90") + 2 km def.',2,[1,2],10,15,[1,3,2],'volume di soglia vario, utile per tenere il ritmo quando sale la fatica',15],
+ ['Ripetute','Fartlek 8×(1\' / 1\')','2 km risc. + 8×(1\' vivace a {10K} / 1\' facile) + 2 km def. Fartlek leggero.',1,[0,1,2],7,12,[2,1,1],'stimolo leggero e poco stressante, adatto a scarico e recupero',9],
+ ['Ripetute','Fartlek 6×(3\' / 2\')','2 km risc. + 6×(3\' a {T} / 2\' facile) + 2 km def.',2,[1,2],10,14,[1,2,2],'soglia a blocchi brevi con recupero parziale, a metà tra ripetute e medio',10],
+ ['Ripetute','Salite 8×200 m','3 km risc. + 8×200m in salita, sforzo ~{5K} (rec. discesa a trotto) + 2 km def.',2,[0,1],8,12,[3,1,0],'forza specifica e reclutamento muscolare a basso impatto sulle articolazioni',8],
+ ['Medio','Soglia continua','3 km risc. + km centrali a {T} + 2 km def.',2,[0,1,2],10,18,[2,3,2],'allenamento a soglia continuo: migliora la capacità di sostenere il ritmo a lungo'],
+ ['Medio','Ritmo maratona','2 km risc. + km centrali a {M} + 1 km def.',3,[1,2],12,20,[0,2,3],'allenamento specifico: abitua gambe e testa al ritmo gara'],
+ ['Medio','2 blocchi a ritmo maratona','2 km risc. + 2 blocchi a {M} con 1 km facile in mezzo + 2 km def.',3,[2],14,20,[0,1,3],'lavoro a ritmo gara con mini-recupero: simula la fatica della seconda metà'],
+ ['Medio','Progressivo','Corsa progressiva: parti facile e chiudi gli ultimi 3 km a {M}.',1,[0,1,2],8,16,[2,1,1],'qualità a basso costo: ideale con gambe stanche o in settimane di scarico'],
+ ['Medio','Soglia 3×10\'','3 km risc. + 3×10\' a {T} (rec. 2\') + 2 km def.',2,[0,1],10,15,[2,3,1],'soglia spezzata: più gestibile della continua, stesso effetto'],
+ ['Lungo','Lungo facile continuo','Lungo aerobico continuo a ritmo facile ({E}), FC bassa.',1,[0,1,2],8,40,[3,2,1],'sviluppa resistenza aerobica e capacità di usare i grassi, con basso rischio'],
+ ['Lungo','Lungo con finale a MP','Lungo facile ({E}) con gli ultimi 6–8 km a {M}.',2,[1,2],20,40,[0,2,3],'abitua a correre a ritmo gara a gambe già cariche'],
+ ['Lungo','Lungo progressivo','Lungo progressivo: terzo iniziale a {E}, centrale moderato, ultimi km a {M}.',2,[1,2],18,40,[1,2,2],'sviluppa resistenza e la capacità di accelerare nel finale'],
+ ['Lungo','Lungo con blocchi MP','Lungo con 3×5 km a {M} (rec. 1 km facile).',3,[2],26,40,[0,0,3],'il lavoro più specifico per la maratona: da fare solo con base solida']
+];
+const WO_GROUPS={rep:'Ripetute',medio:'Medio',lungo:'Lungo'};
+function weekPhase(wi){
+  const rome=PLAN_KIND==='rome';
+  return rome?(wi<3?0:wi<9?1:2):(wi<4?0:wi<9?1:2);
+}
+// Valuta una variante nel contesto del piano: ritorna {ok, why}
+function variantFit(v,wi,day,km){
+  const w=plan[wi]; if(!w) return {ok:true,why:''};
+  const N=plan.length, ph=weekPhase(wi), why=[];
+  let maxLoad=3;
+  if(w.isRest||w.tag==='scarico'){ maxLoad=1; }
+  if(w.tag==='gara'||w.tag==='race'||wi>=N-2){ maxLoad=1; }
+  if(wi>0&&(plan[wi-1].tag==='gara'||plan[wi-1].isPeak)) maxLoad=Math.min(maxLoad,1);
+  if(PLAN_KIND==='rome'&&wi<3) maxLoad=1;
+  const hard=t=>t==='rep'||t==='medio'||t==='lungo'||t==='test'||t==='race';
+  // aderenza recente: poche sessioni di qualità fatte nelle ultime 3 settimane → niente carichi duri
+  {const lg=(store[activePid]||{}).log||{}; let pl=0,dn=0;
+   for(let k=Math.max(0,wi-3);k<wi;k++){ if(new Date(START.getTime()+(k*7+6)*864e5)>=new Date()) continue; plan[k].sessions.forEach(x=>{ if(x.type==='rep'||x.type==='medio'||x.type==='lungo'){ pl++; const l=lg['w'+k+'_d'+x.day]; if(l&&l.completed) dn++; } }); }
+   if(wi>=3&&pl>=6&&dn/pl<0.6){ maxLoad=Math.min(maxLoad,2); }}
+  const near=[day-1,day+1].map(d=>w.sessions.find(x=>x.day===d)).filter(x=>x&&hard(x.type));
+  if(near.length) maxLoad=Math.min(maxLoad,2);
+  if(v[3]>maxLoad){
+    why.push(maxLoad===1?'settimana di scarico/gara/recupero':'accanto a un altro giorno duro o poche sessioni recenti completate');
+  }
+  if(!v[4].includes(ph)) why.push(ph<v[4][0]?'troppo avanzata per questa fase':'fase già oltre');
+  if(km&&(km<v[5]-2||km>v[6]+3)) why.push(`km sessione (${km}) fuori misura`);
+  const prev=wi>0?plan[wi-1].sessions.find(x=>x.desc===v[2]):null;
+  if(prev) why.push('uguale alla settimana scorsa');
+  return {ok:!why.length,why:why.join(', ')};
+}
+function variantSelect(onchange,wi,day,type,km){
+  const order=Object.keys(WO_GROUPS).sort((a,b)=>(b===type)-(a===type));
+  const groups=order.map(t=>{
+    const g=WO_GROUPS[t], list=WO_VARIANTS.map((v,i)=>[v,i]).filter(([v])=>v[0]===g);
+    const rows=list.map(([v,i])=>{const f=variantFit(v,wi,day,t===type?km:0);return {v,i,f};});
+    const ph=weekPhase(wi), romeB=(PLAN_KIND==='rome'&&ph>=1);
+    const pc=(store[activePid]||{}).calib, gapAmb=pc&&pc.pred?(pc.pred-(store[activePid].goalMin*60))/pc.pred>0.03:false;
+    const score=v=>v[7][ph]+((gapAmb&&ph>=1&&/soglia|{T}/.test(v[1]+v[2]))?1:0)+((romeB&&/soglia|maratona|MP|{M}|{T}|{H}/.test(v[1]+v[2]))?1:0);
+    rows.forEach(r=>r.sc=score(r.v));
+    rows.sort((a,b)=>(b.f.ok-a.f.ok)||(b.sc-a.sc));
+    if(t===type&&rows[0]&&rows[0].f.ok) rows[0].top=true;
+    const best=t===type?`${rows.filter(r=>r.f.ok).length} adatte`:'';
+    return `<optgroup label="${g}${best?' · '+best+' a W'+(wi+1):''}">${rows.map(r=>`<option value="${r.i}">${r.top?'★ Consigliata · ':(r.f.ok?'✓ ':'✗ ')}${r.v[1]}${r.f.ok?'':' — '+r.f.why}</option>`).join('')}</optgroup>`;
+  }).join('');
+  return `<select class="ed-input" onchange="${onchange}"><option value="">— scegli una variante (✓ = compatibile con il piano) —</option>${groups}</select>`;
+}
+function variantPaces(){
+  const p=store[activePid]||{}; const goalMp=Math.round((p.goalMin||210)*60/42.195);
+  // ritmi di qualità dalla forma reale (calibrazione) se presente, ritmo gara dall'obiettivo
+  const fit=(p.calib&&p.calib.pred)?Math.round(p.calib.pred/42.195):goalMp;
+  const f=(a,b)=>`${fmtPace(fit+a)}–${fmtPace(fit+b)}/km`, g=(a,b)=>`${fmtPace(goalMp+a)}–${fmtPace(goalMp+b)}/km`;
+  return {'5K':f(-52,-45),'10K':f(-40,-32),'H':f(-16,-10),'T':f(-26,-16),'M':g(0,5),'E':g(32,70),_cal:!!(p.calib&&p.calib.pred),_fit:fit,_goal:goalMp};
+}
+function variantText(val){
+  if(val===''||val==null) return '';
+  const v=WO_VARIANTS[+val], P=variantPaces();
+  return v[2].replace(/\{(\w+)\}/g,(m,k)=>P[k]||m)+'\nPerché: '+v[8]+'.'+(P._cal?` Ritmi di qualità dalla tua calibrazione (maratona prevista ${fmtPace(P._fit)}/km).`:' Ritmi calcolati sull\'obiettivo (nessuna calibrazione salvata).');
+}
+function edApplyVariant(wi,day,val){
+  const t=variantText(val); if(!t) return;
+  const ta=document.getElementById('edDescInput'); if(ta) ta.value=t;
+  edSetDesc(wi,day,t);
+  const km=WO_VARIANTS[+val][9]; if(km){ const ki=document.getElementById('edKmInput'); if(ki) ki.value=km; edSetKm(wi,day,km); }
+}
+function modalApplyVariant(val){
+  const t=variantText(val); if(!t) return;
+  const ta=document.getElementById('editDesc'); if(ta) ta.value=t;
+  const km=WO_VARIANTS[+val][9]; if(km){ const ki=document.getElementById('editKm'); if(ki) ki.value=km; }
+}
+// Ripetute personalizzate: N × distanza con recupero → descrizione + km totali
+function customRepParams(){
+  const g=id=>document.getElementById(id);
+  return {n:Math.max(1,Math.min(30,parseInt(g('crpN').value)||0)),d:+g('crpD').value,rec:+g('crpR').value};
+}
+function customRepBuild(){ const {n,d,rec}=customRepParams(); return customRepCalc(n,d,rec); }
+function customRepCalc(n,d,rec){
+  const P=variantPaces();
+  const pace=d<=600?'5K':d<=1200?'10K':d<=1600?'10K':d<=2200?'T':'H';
+  const range=d<=600?P['5K']:d<=1200?P['10K']:d<=1600?`${P['10K']} / ${P['T']}`:d<=2200?P['T']:P['H'];
+  const recKm=rec<=75?0.2:rec<=100?0.25:rec<=130?0.33:rec<=190?0.5:0.4;
+  const warm=d>=1500?3:d>=800?2:3, cool=d>=1500?3:2;
+  const work=n*d/1000, km=Math.round(warm+cool+work+(n-1)*recKm);
+  const recTxt=rec>=200?`${rec/60|0}'${rec%60?String(rec%60).padStart(2,'0')+'"':''}`:`${rec}"`;
+  const desc=`${warm} km risc. + ${n}×${d}m a ${range} (rec. ${recTxt} trotto) + ${cool} km def.\nPerché: ripetute personalizzate (${work.toFixed(1)} km di lavoro).`;
+  return {desc,km,work,d};
+}
+function customRepHint(wi,day){
+  const r=customRepBuild(), ph=weekPhase(wi), cap=[6,8,10][ph]+(r.d>=2000?0:-0);
+  const w=plan[wi], light=w&&(w.isRest||w.tag==='gara'||w.tag==='race'||wi>=plan.length-2);
+  const t=document.getElementById('crpHint'); if(!t) return;
+  const msg=light?`⚠ Settimana di scarico/gara: meglio al massimo ${3} km di lavoro (ora ${r.work.toFixed(1)}).`
+    :r.work>cap?`⚠ ${r.work.toFixed(1)} km di lavoro sono tanti per questa fase (indicativo max ${cap} km).`
+    :`✓ ${r.work.toFixed(1)} km di lavoro, totale ${r.km} km: coerente con questa fase.`;
+  t.textContent=msg;
+}
+function customRepApply(mode,wi,day){
+  const r=customRepBuild();
+  if(mode==='panel'){
+    const ta=document.getElementById('edDescInput'); if(ta) ta.value=r.desc.replace(/\\n/g,'\n'); edSetDesc(wi,day,ta.value);
+    const ki=document.getElementById('edKmInput'); if(ki) ki.value=r.km; edSetKm(wi,day,r.km);
+  } else {
+    const ta=document.getElementById('editDesc'); if(ta) ta.value=r.desc.replace(/\\n/g,'\n');
+    const ki=document.getElementById('editKm'); if(ki) ki.value=r.km;
+  }
+}
+function customRepHtml(mode,wi,day){
+  return `<div style="border:1px dashed var(--b2,#444);border-radius:8px;padding:.5rem;margin:.4rem 0">
+    <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.3rem">Ripetute personalizzate (km totali calcolati)</div>
+    <div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center">
+      <input class="ed-input" id="crpN" type="text" inputmode="numeric" value="4" style="width:3.2rem" oninput="customRepHint(${wi},${day})">×
+      <select class="ed-input" id="crpD" style="width:auto" onchange="customRepHint(${wi},${day})">${[200,300,400,600,800,1000,1200,1500,2000,2500,3000,4000,5000].map(d=>`<option value="${d}"${d===2000?' selected':''}>${d} m</option>`).join('')}</select>
+      rec. <select class="ed-input" id="crpR" style="width:auto" onchange="customRepHint(${wi},${day})">${[60,75,90,120,180,240].map(r=>`<option value="${r}"${r===90?' selected':''}>${r>=120?(r/60)+"'":r+'"'}</option>`).join('')}</select>
+      <button class="modal-btn cancel" style="width:auto;padding:.3rem .7rem" onclick="customRepApply('${mode}',${wi},${day})">Applica</button>
+    </div><div id="crpHint" style="font-size:.72rem;color:var(--txt2);margin-top:.3rem"></div></div>`;
 }
 function edSetDesc(wi, day, v) {
   edApplyToSelection(wi,day,e=>{ e.desc = v; });
@@ -3476,6 +4605,7 @@ function swapCells(wi1, d1, wi2, d2) {
       special: edit?.special ?? session.special  ?? '',
       crossMode: edit?.crossMode ?? session.crossMode,
       fcTarget:  edit?.fcTarget  ?? session.fcTarget,
+      addons:    edit?.addons    ?? session.addons,
     };
   }
 
@@ -3974,7 +5104,7 @@ function exportGarminTCX() {
       <TriggerMethod>Manual</TriggerMethod>
       <Track>${trackpoints}</Track>
     </Lap>
-    <Creator xsi:type="Device_t"><Name>Maratona Firenze</Name><UnitId>1</UnitId><ProductID>1</ProductID><Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version></Creator>
+    <Creator xsi:type="Device_t"><Name>Maratona ${PLAN_RACE}</Name><UnitId>1</UnitId><ProductID>1</ProductID><Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version></Creator>
   </Activity>`;
       })
   ).join('\n');
@@ -3986,7 +5116,7 @@ function exportGarminTCX() {
   xsi:schemaLocation="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2
     http://www.garmin.com/xmlschemas/TrainingCenterDatabasev2.xsd">
   <Author xsi:type="Application_t">
-    <Name>Maratona Firenze</Name>
+    <Name>Maratona ${PLAN_RACE}</Name>
     <Build>
       <Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version>
       <VersionString>1.0</VersionString>
@@ -4033,7 +5163,7 @@ DTSTAMP:${icsDate(new Date())}
 DTSTART:${icsDate(start)}
 DTEND:${icsDate(end)}
 SUMMARY:${summary}
-DESCRIPTION:${paceInfo}${(s.desc||'').replace(/\n/g,'\\n')}
+DESCRIPTION:${paceInfo}${descWithAddons(s).replace(/\n/g,'\\n')}
 CATEGORIES:ALLENAMENTO,CORSA
 STATUS:CONFIRMED
 END:VEVENT`;
@@ -4042,9 +5172,9 @@ END:VEVENT`;
 
   const ics = `BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//Maratona Firenze//Piano Allenamento//IT
-CALNAME:Maratona Firenze — ${p?.name||'Atleta'}
-X-WR-CALNAME:Maratona Firenze
+PRODID:-//Maratona ${PLAN_RACE}//Piano Allenamento//IT
+CALNAME:Maratona ${PLAN_RACE} — ${p?.name||'Atleta'}
+X-WR-CALNAME:Maratona ${PLAN_RACE}
 X-WR-TIMEZONE:Europe/Rome
 ${events}
 END:VCALENDAR`;
@@ -4262,7 +5392,7 @@ function matchActivityToSession(activity) {
   if (isNaN(actDate)) return null;
   const actDay = (actDate.getDay()+6)%7; // Mon=0
   const wi = Math.floor((actDate - START) / (7*86400000));
-  if (wi < 0 || wi >= 14) return { wi: null, matched: false };
+  if (wi < 0 || wi >= PLAN_N) return { wi: null, matched: false };
   // Exact day match
   const week = plan[wi];
   const sessExact = week?.sessions.find(s => s.day === actDay && s.type !== 'rest');
@@ -4439,7 +5569,7 @@ function renderCompare() {
   const canvasId = 'cmpPaceChart';
 
   el('cmpContent').innerHTML = `
-    <h2 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">
+    <h2 style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:1.25rem">
       📈 Confronto Piano vs Reale · ${p.name}
     </h2>
 
@@ -4506,7 +5636,7 @@ function renderCompare() {
       <div class="cmp-section-title">📈 Evoluzione Ritmo (sessioni completate)</div>
       <div style="display:flex;gap:1.25rem;margin-bottom:.6rem;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--txt2)"><div style="width:18px;height:3px;background:#38bdf8;border-radius:2px"></div>Ritmo reale</div>
-        <div style="display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--txt2)"><div style="width:18px;height:3px;background:#ff5c35;border-radius:2px;border:none;background:repeating-linear-gradient(90deg,#ff5c35 0 6px,transparent 6px 10px)"></div>Ritmo piano (zona)</div>
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--txt2)"><div style="width:18px;height:3px;background:#6f9bd1;border-radius:2px;border:none;background:repeating-linear-gradient(90deg,#6f9bd1 0 6px,transparent 6px 10px)"></div>Ritmo piano (zona)</div>
       </div>
       <canvas id="${canvasId}" style="width:100%;height:180px;display:block"></canvas>
     </div>` : ''}
@@ -4580,7 +5710,7 @@ function renderCompare() {
       });
 
       // Plan pace line (dashed)
-      ctx.strokeStyle='rgba(255,92,53,0.5)'; ctx.lineWidth=1.5;
+      ctx.strokeStyle='rgba(111,155,209,0.5)'; ctx.lineWidth=1.5;
       ctx.setLineDash([5,4]);
       ctx.beginPath();
       pacePoints.forEach((p,i)=>{ const x=xOf(i),y=yOf(p.planPace); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
@@ -4702,7 +5832,7 @@ function printPlan() {
         <span class="pr-sess-lbl" style="color:${COLORS[session.type]||'#555'}">${session.special||m.label}</span>
       </div>
       <div class="pr-sess-km">${kmDisp}</div>
-      <div class="pr-sess-desc">${session.desc||''}</div>
+      <div class="pr-sess-desc">${descWithAddons(session).replace(/\n/g,'<br>')}</div>
       ${paceDisp ? `<div class="pr-sess-pace">${paceDisp}</div>` : ''}
       ${logBadge}
     </div>`;
@@ -4744,14 +5874,14 @@ function printPlan() {
   }).join('');
 
   const cover = `<div class="pr-cover">
-    <div class="pr-cover-eyebrow">Piano di Allenamento Personalizzato · 14 Settimane</div>
-    <div class="pr-cover-title">Maratona<br><em>Firenze</em></div>
+    <div class="pr-cover-eyebrow">Piano di Allenamento Personalizzato · ${PLAN_N} Settimane</div>
+    <div class="pr-cover-title">Maratona<br><em>${PLAN_RACE}</em></div>
     <div class="pr-cover-meta">
       <div class="pr-cover-stat"><span class="pr-cover-val">${p.name}</span><span class="pr-cover-lbl">Atleta</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${pd.icon} ${pd.name}</span><span class="pr-cover-lbl">Profilo</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${fmtGoal(p.goalMin||210)}</span><span class="pr-cover-lbl">Obiettivo</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${fmtPace(mpSec)} /km</span><span class="pr-cover-lbl">Ritmo MP</span></div>
-      <div class="pr-cover-stat"><span class="pr-cover-val">29 Nov 2026</span><span class="pr-cover-lbl">Data gara</span></div>
+      <div class="pr-cover-stat"><span class="pr-cover-val">${PLAN_KIND==='rome'?'14 Mar 2027':'29 Nov 2026'}</span><span class="pr-cover-lbl">Data gara</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${formatPlanKm(peakLongKm)} km</span><span class="pr-cover-lbl">Lungo picco</span></div>
     </div>
     <div class="pr-cover-zones">${zonePills}</div>
@@ -4792,7 +5922,7 @@ function printPlan() {
     <div class="pr-legend-grid">${legendRows}</div>
     <div class="pr-tip-grid">${tips}</div>
     <div class="pr-footer">
-      Maratona di Firenze · 29 novembre 2026 · Piano generato il ${new Date().toLocaleDateString('it-IT')} ·
+      Maratona di ${PLAN_RACE==='Roma'?'Roma':'Firenze'} · ${PLAN_KIND==='rome'?'14 marzo 2027':'29 novembre 2026'} · Piano generato il ${new Date().toLocaleDateString('it-IT')} ·
       ${pd.icon} ${p.name} · Obiettivo ${fmtGoal(p.goalMin||210)} · MP ${fmtPace(mpSec)} /km
     </div>
   </div>`;
@@ -4800,9 +5930,7 @@ function printPlan() {
   /* ── assemble and print ── */
   document.getElementById('printContainer').innerHTML =
     cover +
-    prPhase('Fase 1 — Base Aerobica',      [0,1,2,3]) +
-    prPhase('Fase 2 — Sviluppo Specifico', [4,5,6,7,8]) +
-    prPhase('Fase 3 — Picco & Taper',      [9,10,11,12,13]) +
+    phaseDefs().map(ph=>prPhase(`${ph.badge} — ${ph.name}`,ph.weeks)).join('') +
     legendPage;
 
   window.print();
@@ -4951,7 +6079,7 @@ function msChart(m){
  const pts=s.map((z,i)=>`${(i/(s.length-1)*W).toFixed(1)},${y(z).toFixed(1)}`).join(' ');
  const bars=m.km.map(k=>`<rect x="${(k.s0/m.Lk*W).toFixed(1)}" y="${H-24}" width="${Math.max(1,k.len/m.Lk*W-1).toFixed(1)}" height="9" fill="${msCol[k.ty]}"/>`).join('');
  let tk='';for(let k=5;k<m.Lk;k+=5)tk+=`<text x="${(k/m.Lk*W).toFixed(1)}" y="${H-2}" font-size="10" fill="var(--txt3)" text-anchor="middle">${k}</text>`;
- return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto"><polygon points="0,${H-28} ${pts} ${W},${H-28}" fill="rgba(255,92,53,.18)"/><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>${bars}${tk}<text x="4" y="12" font-size="10" fill="var(--txt3)">${Math.round(mx)} m</text><text x="4" y="${H-32}" font-size="10" fill="var(--txt3)">${Math.round(mn)} m</text></svg>`;
+ return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto"><polygon points="0,${H-28} ${pts} ${W},${H-28}" fill="rgba(111,155,209,.18)"/><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>${bars}${tk}<text x="4" y="12" font-size="10" fill="var(--txt3)">${Math.round(mx)} m</text><text x="4" y="${H-32}" font-size="10" fill="var(--txt3)">${Math.round(mn)} m</text></svg>`;
 }
 
 /* ── Sessioni vocali: concentrazione e rilassamento ── */
@@ -5260,6 +6388,7 @@ function renderMindset(){
 }
 
 store = loadStore();   // carica localStorage come fallback
+try{ window._planView=localStorage.getItem('mf_planView')||'weeks'; }catch(e){}
 syncFromFirebase();    // Firebase carica i dati e poi chiama renderProfiles()
 </script>
 </body>
