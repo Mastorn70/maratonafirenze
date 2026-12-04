@@ -2905,6 +2905,7 @@ function romeTplRecommend(st,v,p){
   if(st&&st.avgKm&&st.avgKm>=60&&v&&v.delta>=8) return {id:'rg',why:'Buon volume pre-gara e obiettivo di guadagno: conviene il lavoro specifico.'};
   return {id:'bal',why:'Profilo senza segnali particolari: modello equilibrato.'};
 }
+function romaCap(){ const e=el('rmCap'); return e?(Math.max(0,Math.min(40,Math.round(+e.value)||0))):0; }
 function romePreview(tpl){
   const p=store[activePid], t=ROME_TEMPLATES[tpl]; if(!p||!t) return null;
   const dd=(typeof rmReadDays==='function'&&el('rmD0'))?rmReadDays():{err:1};
@@ -2915,7 +2916,7 @@ function romePreview(tpl){
   let pl; try{
     pl=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:rd,crossDay:dd.err?1:dd.crossDay,
       garaTestWeek:11,garaTestDay:dd.err?rd[rd.length-1]:dd.longDay,dayTypes:dd.err?(p.dayTypes||{}):dd.dayTypes,
-      planRules:{longKm:romeTplLongs(t,peak),...t.rules},planKind:'rome',startDate:'2026-11-30'});
+      planRules:{longKm:romeTplLongs(t,peak),...t.rules,capWeek:romaCap()},planKind:'rome',startDate:'2026-11-30'});
   }finally{ PLAN_KIND=saved.k;PLAN_N=saved.n;PLAN_RACE=saved.r;START=saved.s; }
   const vol=pl.map(w=>w.sessions.reduce((a,x)=>a+(x.type==='race'?0:(x.km||0)),0));
   return {vol,long:longsOfPlan(pl),total:vol.reduce((a,b)=>a+b,0),pl};
@@ -2984,6 +2985,9 @@ function openRomaPlan(){
       <div class="field-label" style="margin-bottom:.3rem">Giorni di corsa in recupero e ripresa (W1–W3)</div>
       <select class="text-input" id="rmRecDays" style="margin-bottom:.2rem"><option value="0">Tutti i giorni previsti (4)</option><option value="3">3 giorni, stessi km settimanali</option><option value="2">2 giorni, stessi km settimanali</option></select>
       <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.7rem">Con meno giorni i km tolti passano sulle sessioni tenute (le facili fino a 13 km). Dopo una maratona vuol dire sessioni più lunghe: usa il 2–3 solo se l'atleta recupera bene.</div>
+      <div class="field-label" style="margin-bottom:.3rem">Limite km nei giorni lavorativi (Lun–Ven)</div>
+      <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.2rem"><input class="text-input" id="rmCap" type="text" inputmode="numeric" placeholder="nessuno" value="${(p.planRules&&p.planRules.capWeek)||''}" style="width:6rem"> <span style="font-size:.78rem;color:var(--txt3)">km per sessione</span></div>
+      <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.7rem">Vuoto = nessun limite. Medi, ripetute e lunghi da lunedì a venerdì vengono accorciati; il lungo conviene nel weekend.</div>
       <div class="field-label" style="margin-bottom:.3rem">Giorni della settimana</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.4rem">${[0,1,2,3,4,5,6].map(d=>`<div><div style="font-size:.7rem;color:var(--txt3)">${DAYS_L[d]}</div><select class="text-input" id="rmD${d}" style="padding:.35rem" onchange="romaCalc()">${sel(d)}</select></div>`).join('')}</div>
     </div>
@@ -3089,7 +3093,7 @@ function createRomaPlan(){
     runDays:[...rd], crossDay:dd.crossDay,
     garaTestWeek:11, garaTestDay:dd.longDay,
     dayTypes:dd.dayTypes,
-    planRules:{longKm:romeTplLongs(tp,peak),...tp.rules},
+    planRules:{longKm:romeTplLongs(tp,peak),...tp.rules,capWeek:romaCap()},
     planKind:'rome', startDate:'2026-11-30',
     raceAt:'2027-03-14T08:30', raceName:'Maratona di Roma',
     log:{}, sessionEdits:{}, activities:[],
