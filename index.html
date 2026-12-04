@@ -2106,6 +2106,32 @@ function paceFactors(days){
   for(let d=0;d<days;d++){ const pr=rs.filter(r=>r.d<=d).slice(-6); if(pr.length) phi[d]=pr.reduce((a,r)=>a+r.r,0)/pr.length; }
   return {phi,rs};
 }
+// Maratona precedente come ancora del modello: tempo finale e, se noto, passaggio al 30° km
+function refRaceOf(p){
+  if(p&&p.refRace&&p.refRace.sec) return {sec:p.refRace.sec,t30:p.refRace.t30||null,src:'inserita a mano'};
+  if(p&&p.roma&&p.roma.florenceSec) return {sec:p.roma.florenceSec,t30:p.roma.t30||null,src:'maratona di Firenze'};
+  return null;
+}
+function refAnchor(ref,goalMp){
+  if(!ref) return null;
+  let D=42.195, pr=ref.sec/42.195, fade=null;
+  if(ref.t30&&ref.t30>6000&&ref.t30<ref.sec-600){
+    const p1=ref.t30/30, p2=(ref.sec-ref.t30)/12.195; fade=p2/p1-1;
+    if(fade>0.04){ D=30; pr=p1; }
+  }
+  // Riegel: il ritmo cresce con la distanza (esponente 0,06) → km sostenibili al ritmo obiettivo
+  const ten0=Math.max(0,Math.min(45,D*Math.pow(goalMp/pr,1/0.06)));
+  const pPot=D===30?pr*Math.pow(42.195/30,0.06):pr;      // ritmo potenziale sui 42,2 km
+  const s0=Math.max(0,Math.min(110,100*(1-(pPot/goalMp-1)/0.07)));
+  return {ten0,s0,pr,D,fade,pPot};
+}
+function saveRefRace(){
+  const p=store[activePid]; if(!p) return;
+  const sec=parseHMS((document.getElementById('cvRefT')||{}).value||''), t30=parseHMS((document.getElementById('cvRef30')||{}).value||'');
+  if(!sec||sec<7200||sec>30000){ showToast('Inserisci un tempo di maratona valido',true); return; }
+  p.refRace={sec,t30:(t30&&t30>6000&&t30<sec-600)?t30:null}; saveStore(store); renderTab();
+}
+function clearRefRace(){ const p=store[activePid]; if(p){ delete p.refRace; saveStore(store); renderTab(); } }
 function curveHasLogs(){ const l=(store[activePid]||{}).log||{}; return Object.values(l).some(x=>x&&x.completed); }
 function predictedTime(last){ const m=Math.max(0,42.195-last.ten); return last.pace*42.195+0.002*m*m*last.pace; }
 function curveSeries(mode){
@@ -2138,7 +2164,9 @@ function curveSeries(mode){
   });
   // forma di partenza assunta (Roma: subito dopo una maratona)
   const pf=mode==='real'?paceFactors(days):{phi:new Array(days).fill(1),rs:[]};
-  let fe=(rome?36:22)*CV.scaleE, fs=(rome?60:40)*CV.scaleS, ft=0;
+  const anchor=refAnchor(refRaceOf(p),goalMp);
+  const ft0=(rome&&anchor)?40:0;               // dopo la maratona: fatica residua che decade in pochi giorni
+  let fe=(anchor?anchor.ten0:(rome?36:22))*CV.scaleE+CV.kE*ft0, fs=(anchor?anchor.s0:(rome?60:40))*CV.scaleS+CV.kS*ft0, ft=ft0;
   const out=[];
   for(let d=0;d<days;d++){
     fe=fe*dE+imp[d].e; fs=fs*dS+imp[d].v; ft=ft*dF+imp[d].f;
@@ -2146,7 +2174,7 @@ function curveSeries(mode){
     const sIdx=Math.max(0,(fs-CV.kS*ft)/CV.scaleS);
     out.push({d,fe,fs,ft,ten,sIdx,pace:goalMp*(1+0.07*(1-Math.min(1.1,sIdx/100)))*pf.phi[d],phi:pf.phi[d]});
   }
-  return {out,imp,days,goalMp,todayIdx,dToday:todayIdx,pf,mode};
+  return {out,imp,days,goalMp,todayIdx,dToday:todayIdx,pf,mode,anchor};
 }
 
 const CV_COL={easy:'#7fa893',medio:'#c0a672',lungo:'#b27d88',rep:'#9a92b8',test:'#6aa8a4'};
@@ -2160,6 +2188,15 @@ function renderCurveView(){
   const cs=curveSeries(mode), last=cs.out[cs.days-2]||cs.out[cs.out.length-1];
   const csP=mode==='real'?curveSeries('plan'):null, lastP=csP?(csP.out[csP.days-2]||csP.out[csP.out.length-1]):null;
   const T=sec=>{ const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s2=Math.round(sec%60); return h+':'+String(m).padStart(2,'0')+':'+String(s2).padStart(2,'0'); };
+  const ref=refRaceOf(store[activePid]), an=cs.anchor, TT=sec=>{ const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s2=Math.round(sec%60); return h+':'+String(m).padStart(2,'0')+':'+String(s2).padStart(2,'0'); };
+  const refBox=`<div style="margin-top:.7rem;padding:.6rem .75rem;border:1px solid var(--b1);border-radius:6px;font-size:.76rem;color:var(--txt2);line-height:1.6">
+      <b style="color:var(--txt)">Maratona di riferimento</b> ${ref?`· ${ref.src}: ${TT(ref.sec)}${ref.t30?`, 30° km in ${TT(ref.t30)}`:''}`:'· nessuna: il modello parte da valori assunti'}
+      ${an?`<br>Punto di partenza ancorato a quella gara: ${an.fade!==null&&an.D===30?`cedimento del ${(an.fade*100).toFixed(1)}% dopo il 30° km, quindi ritmo ${fmtPace(Math.round(an.pr))}/km tenuto per 30 km`:`ritmo ${fmtPace(Math.round(an.pr))}/km tenuto per ${an.D.toFixed(0)} km`} → tenuta iniziale al ritmo obiettivo <b style="color:var(--txt)">${an.ten0.toFixed(0)} km</b>, ritmo potenziale iniziale <b style="color:var(--txt)">${fmtPace(Math.round(cs.goalMp*(1+0.07*(1-an.s0/100))))}/km</b>.`:''}
+      <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-top:.4rem">
+        <input class="text-input" id="cvRefT" placeholder="Tempo 3:31:20" value="${ref?TT(ref.sec):''}" style="width:8.5rem;padding:.3rem .5rem">
+        <input class="text-input" id="cvRef30" placeholder="30° km 2:25:00" value="${ref&&ref.t30?TT(ref.t30):''}" style="width:8.5rem;padding:.3rem .5rem">
+        <button class="modal-btn cancel" style="flex:none;width:auto;padding:.3rem .7rem" onclick="saveRefRace()">Usa questa gara</button>
+        ${store[activePid].refRace?`<button class="modal-btn cancel" style="flex:none;width:auto;padding:.3rem .7rem" onclick="clearRefRace()">Rimuovi</button>`:''}</div></div>`;
   const modeBtn=(id,l,dis)=>`<button class="wtype-btn${mode===id?' sel':''}" style="--tc:var(--accent)${dis?';opacity:.4;pointer-events:none':''}" onclick="setCurveMode('${id}')">${l}</button>`;
   const predBox=mode==='real'?`<div style="margin-top:.7rem;padding:.6rem .75rem;border:1px solid var(--accent);border-radius:6px;background:color-mix(in srgb,var(--accent) 7%,transparent);font-size:.78rem;line-height:1.6;color:var(--txt2)">
       <b style="color:var(--txt)">Predizione con i log</b> · ${cs.pf.rs.length} sessioni di qualità con ritmo registrato.<br>
@@ -2183,6 +2220,7 @@ function renderCurveView(){
         <div style="font-size:.66rem;color:var(--txt3);margin-top:.2rem">Chi costruisce la tenuta</div>${bar(sE)}</div>
       <div><div style="font-size:.74rem;color:var(--txt2)">Ritmo potenziale alla gara <b style="color:var(--txt)">${fmtPace(Math.round(last.pace))}/km</b> · obiettivo ${goalTxt}/km</div>
         <div style="font-size:.66rem;color:var(--txt3);margin-top:.2rem">Chi costruisce il ritmo</div>${bar(sV)}</div></div>
+    ${refBox}
     ${predBox}
     <div style="font-size:.66rem;color:var(--txt3);margin-top:.7rem;line-height:1.5">Modello semplificato (impulso-risposta): l'effetto di ogni sessione decade nel tempo (tenuta ~40 giorni, ritmo ~25) e la fatica a breve termine abbassa le curve, per questo salgono nella rifinitura. Se nel registro c'è un log completato, pesa i km reali. I parametri sono assunti e tarati sul piano standard: serve a confrontare piani e varianti, non a prevedere il tempo di gara.</div>
   </div>`;
