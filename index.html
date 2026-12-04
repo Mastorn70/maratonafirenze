@@ -1127,6 +1127,23 @@ function romeRecovery(r,n){
      {type:'easy',km:6,desc:'Corsa sciolta.',zone:'easy'},{type:'easy',km:6,desc:'Corsa sciolta.',zone:'easy'}]];
   return pool[r].slice(0,n);
 }
+function capSession(s,cap,phase){
+  if(!cap||!s.km||s.km<=cap||['race','test'].includes(s.type)) return s;
+  const o=s.km; s=Object.assign({},s);
+  if(s.type==='easy'||s.type==='cross'){ s.km=cap; }
+  else if(s.type==='medio'){ s.km=cap; s.desc=s.zone==='mp'?`2 km risc. + ${Math.max(2,cap-3)} km a ritmo maratona + 1 def.`:`3 km risc. + ${Math.max(2,cap-5)} km soglia + 2 km def.`; }
+  else if(s.type==='lungo'){ s.km=cap; s.desc=String(s.desc||'').replace(/km 10–\d+/,`km 10–${Math.max(11,cap-7)}`).replace(/con \d+ km centrali/,`con ${Math.round(cap*0.35)} km centrali`); }
+  else if(s.type==='rep'){
+    let d=String(s.desc||''), guard=0;
+    while(guard++<8){
+      const m=/(\d+)×(\d+)m/.exec(d); const k=descKm({type:'rep',km:o,desc:d.split('\n')[0]});
+      if(k==null||k<=cap||!m||+m[1]<=2) break;
+      d=d.replace(/(\d+)×(\d+)m/,(x,n,l)=>(+n-1)+'×'+l);
+    }
+    s.desc=d; s.km=Math.min(cap,descKm({type:'rep',km:o,desc:d.split('\n')[0]})||cap);
+  }
+  s.capped=true; return s;
+}
 function buildPlan(cfg){
   const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null}=cfg;
   const rome=planKind==='rome', N=rome?15:14;
@@ -1153,7 +1170,7 @@ function buildPlan(cfg){
     const sessions=[];
     for(let day=0;day<7;day++){
       if(rd.includes(day)){
-        sessions.push({day,dayName:DAYS_L[day],...assigns[rd.indexOf(day)]});
+        { let _s={day,dayName:DAYS_L[day],...assigns[rd.indexOf(day)]}; if(day<5&&_pr.capWeek) _s=capSession(_s,+_pr.capWeek,phase); sessions.push(_s); }
       } else if(day===crossDay){
         sessions.push({day,dayName:DAYS_L[day],type:'cross',dur:(isRest||recov)?40:isPeak?65:55,
           desc:'Bici, nuoto o ellittica a intensità moderata.',pace:'FC 65–78%'});
@@ -1435,6 +1452,10 @@ function renderWizStep(){
           </div>
         </div>
         <p style="font-size:.68rem;color:var(--txt3);margin-top:.4rem">I km crescono automaticamente nelle fasi avanzate del piano.</p>
+        <div style="margin-top:.7rem"><label class="field-label">LIMITE KM NEI GIORNI LAVORATIVI (LUN–VEN)</label>
+          <div class="prule-item" style="--pc:#6f9bd1;display:inline-flex"><span class="prule-lbl">Max</span>
+            <input type="number" class="prule-input" min="0" max="40" placeholder="nessuno" value="${pr.capWeek||''}" oninput="wizCfg.planRules.capWeek=+this.value||0"><span class="prule-unit">km</span></div>
+          <p style="font-size:.68rem;color:var(--txt3);margin-top:.3rem">Lascia vuoto per nessun limite. Ripetute, medi e lunghi nei giorni feriali vengono accorciati; gara e test restano invariati.</p></div>
       </div>
       <div>
         <label class="field-label">KM LUNGO PER SETTIMANA</label>
@@ -2260,7 +2281,7 @@ function renderCurveView(){
         <div style="font-size:.7rem;color:var(--txt3)">Ogni freccia è una sessione: spinge in alto la curva nel giorno in cui è prevista. Più è lunga, più incide.</div></div>
       <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:center">${legend}</div></div>
     <div style="display:flex;gap:.4rem;align-items:center;margin-bottom:.4rem"><span style="font-size:.7rem;color:var(--txt3)">Dati</span>${modeBtn('plan','Solo piano')}${modeBtn('real','Con log (predizione)',!hasLogs)}${hasLogs?'':'<span style="font-size:.68rem;color:var(--txt3)">nessun log completato</span>'}</div>
-    <div style="position:relative"><canvas id="cvCanvas" style="width:100%;height:420px;display:block"></canvas><div id="cvTip" style="position:absolute;display:none;pointer-events:none;background:var(--card);border:1px solid var(--b2);border-radius:5px;padding:.4rem .55rem;font-size:.7rem;line-height:1.45;color:var(--txt);max-width:260px;z-index:5"></div></div>
+    <div style="position:relative"><canvas id="cvCanvas" style="width:100%;height:500px;display:block"></canvas><div id="cvTip" style="position:absolute;display:none;pointer-events:none;background:var(--card);border:1px solid var(--b2);border-radius:5px;padding:.4rem .55rem;font-size:.7rem;line-height:1.45;color:var(--txt);max-width:260px;z-index:5"></div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-top:.7rem">
       <div><div style="font-size:.74rem;color:var(--txt2)">Alla gara: tenuta stimata <b style="color:var(--txt)">${last.ten.toFixed(0)} km</b> a ritmo gara${last.ten<40?' <span style="color:#c0a672">(sotto i 42,2: rischio cedimento nel finale)</span>':''}</div>
         <div style="font-size:.66rem;color:var(--txt3);margin-top:.2rem">Chi costruisce la tenuta</div>${bar(sE)}</div>
@@ -2277,7 +2298,7 @@ function drawCurveChart(){
   cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
   const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888';
   const txt=cssv('--txt2'), muted=cssv('--txt3'), line=cssv('--b1'), acc=cssv('--accent');
-  const L=46,R=14,T=14,B=26, gap=34, ph=(H-T-B-gap)/2, x0=L, x1=W-R, n=cs.days;
+  const L=46,R=14,T=14,B=26, gap=76, ph=(H-T-B-gap)/2, x0=L, x1=W-R, n=cs.days;
   const X=d=>x0+(d+.5)/n*(x1-x0);
   const p1={t:T,h:ph}, p2={t:T+ph+gap,h:ph};
   const goalMp=cs.goalMp, pMin=goalMp*0.985, pMax=goalMp*1.075;
@@ -2286,7 +2307,7 @@ function drawCurveChart(){
   const Y2i=v=>p2.t+p2.h-((pMax-Math.min(pMax,Math.max(pMin,v)))/(pMax-pMin))*p2.h; // pace basso (veloce) in alto
   g.font='11px Inter,sans-serif'; g.textBaseline='middle';
   // griglia settimane
-  for(let w=0;w<plan.length;w++){ const xa=x0+w*7/n*(x1-x0); if(w%2===0){ g.fillStyle=line+'55'; g.fillRect(xa,T,7/n*(x1-x0),ph*2+gap); } g.fillStyle=muted; g.textAlign='center'; g.fillText('W'+(w+1),xa+3.5/n*(x1-x0),H-B+14); }
+  for(let w=0;w<plan.length;w++){ const xa=x0+w*7/n*(x1-x0); if(w%2===0){ g.fillStyle=line+'55'; g.fillRect(xa,T,7/n*(x1-x0),ph); g.fillRect(xa,T+ph+gap,7/n*(x1-x0),ph); } g.fillStyle=muted; g.textAlign='center'; g.fillText('W'+(w+1),xa+3.5/n*(x1-x0),H-B+14); g.fillText('W'+(w+1),xa+3.5/n*(x1-x0),T+ph+14); }
   // pannelli
   [[p1,'Tenuta (km a ritmo gara)'],[p2,'Ritmo potenziale (min/km)']].forEach(([p,lab])=>{ g.strokeStyle=line; g.lineWidth=1; g.strokeRect(x0,p.t,x1-x0,p.h); g.fillStyle=muted; g.textAlign='left'; g.fillText(lab,x0+6,p.t+10); });
   // assi pannello 1
@@ -3706,6 +3727,7 @@ function editAthleteSettings(){
       kmEasy:(p.planRules&&p.planRules.kmEasy)||10,
       kmMedio:(p.planRules&&p.planRules.kmMedio)||14,
       kmRep:(p.planRules&&p.planRules.kmRep)||13,
+      capWeek:(p.planRules&&p.planRules.capWeek)||0,
     },
   };
   // Override finish to update instead of create
