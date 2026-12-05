@@ -1355,12 +1355,12 @@ function coachRows(){
 }
 function coachRaces(){ const set=new Set(); athGroups().forEach(g=>g.members.forEach(([,p])=>set.add(athLabel(p)))); return [...set]; }
 function coachSetRace(v){ window._coachRace=v; renderCoach(); }
-function openCoach(){
-  hide('scr-profiles'); hide('scr-wizard'); hide('scr-plan'); el('scr-coach').classList.remove('hidden');
+function openCoach(fromPlan){
+  window._coachFromPlan=!!fromPlan; hide('scr-profiles'); hide('scr-wizard'); hide('scr-plan'); el('scr-coach').classList.remove('hidden');
   renderCoach();
 }
-function closeCoach(){ el('scr-coach').classList.add('hidden'); renderProfiles(); }
-function coachOpenAthlete(pid){ el('scr-coach').classList.add('hidden'); selectProfile(pid); }
+function closeCoach(){ el('scr-coach').classList.add('hidden'); if(window._coachFromPlan&&store[activePid]){ show('scr-plan'); } else renderProfiles(); }
+function coachOpenAthlete(pid){ el('scr-coach').classList.add('hidden'); window._coachFromPlan=false; selectProfile(pid); }
 function renderCoach(){
   const R=coachRows(), pal=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
   const act=R.filter(r=>r.started&&!r.finished), withAdh=R.filter(r=>r.adh!=null&&r.started&&!r.finished);
@@ -1418,7 +1418,7 @@ function renderCoach(){
           <label style="font-size:.72rem;color:var(--txt3)">Maratona</label>
           <select class="text-input" style="width:auto;padding:.3rem .6rem;font-size:.8rem" onchange="coachSetRace(this.value)">
             <option value="">Piano in corso (automatico)</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
-          <button class="pab-btn" onclick="closeCoach()">← Atleti</button></div></div>
+          <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
       <div class="coach-kpis">${kpis}</div>
       <div class="coach-grid">
         <div class="coach-card"><div class="cc-t">Aderenza per atleta</div>${adhSvg}</div>
@@ -2076,6 +2076,7 @@ function renderTopbar(){
     <div class="tab-bar">${tabs}</div>
     <span id="sync-badge" style="font-size:.58rem;font-family:'DM Mono',monospace;color:var(--accent);opacity:0;transition:opacity .5s;flex-shrink:0;">☁ sync</span>
     <button id="theme-toggle" onclick="toggleTheme()" title="Cambia tema" style="background:none;border:1px solid var(--b1);border-radius:6px;padding:.3rem .5rem;font-size:.9rem;color:var(--txt2);cursor:pointer;flex-shrink:0;transition:all .2s;">🌙</button>
+    <button class="athlete-menu-btn" onclick="openCoach(true)" title="Dashboard coach: monitoraggio di tutti gli atleti">📊 Dashboard</button>
     <div class="athlete-menu" id="athleteMenu">
       <button class="athlete-menu-btn" onclick="toggleAthleteMenu()">⚙ Atleta ▾</button>
       <div class="athlete-menu-drop hidden" id="athleteMenuDrop">
