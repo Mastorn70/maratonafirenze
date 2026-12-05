@@ -978,7 +978,9 @@ function fbFlush() {
   if (!_fbInitialized || !_dbRef || !_pendingStore) return;
   clearTimeout(_saveTimeout); _saveTimeout = null;
   const { ref, set } = _dbRef, ver = _saveVer, snap = _pendingStore;
-  return set(ref(_db, 'athletes'), snap)
+  let clean; try{ clean=JSON.parse(JSON.stringify(snap)); }catch(e){ clean=snap; }  // Firebase rifiuta i valori undefined
+  let pr; try{ pr=set(ref(_db, 'athletes'), clean); }catch(e){ console.warn('Firebase write error:', e); return; }
+  return pr
     .then(() => { if (ver === _saveVer) { try { localStorage.removeItem('mfv3_dirty'); } catch {} } })
     .catch(e => console.warn('Firebase write error:', e));
 }
@@ -2562,7 +2564,7 @@ function analyzeBalance(pl){
   }
   // D. no cutback week for a long stretch
   let streak=0;
-  for(let i=s0;i<N-3;i++){ if(wk[i]>=wk[i-1]*0.9) streak++; else streak=0; if(streak===4){ out.push({sev:'mid',kind:'vol',text:`Nessuna settimana di scarico tra ${wl(i-4)} e ${wl(i)}.`}); streak=0; } }
+  for(let i=s0;i<N-3;i++){ const cut=wk[i]<wk[i-1]*0.9 || (pl[i]&&pl[i].tag==='scarico'&&wk[i]<wk[i-1]*0.97); if(!cut) streak++; else streak=0; if(streak===4){ out.push({sev:'mid',kind:'vol',text:`Nessuna settimana di scarico tra ${wl(i-4)} e ${wl(i)}.`}); streak=0; } }
   // E. hard sessions on consecutive days / quality the day before the long run
   const hard=t=>t==='rep'||t==='medio'||t==='test'||t==='lungo';
   let n=0;
