@@ -1346,11 +1346,15 @@ function coachRows(){
   const rows=[];
   athGroups().forEach(g=>{
     const ms=g.members.map(([pid])=>coachMetrics(pid)).filter(Boolean); if(!ms.length) return;
+    const sel=window._coachRace||'';
+    if(sel){ const m=ms.find(x=>x.label===sel); if(m) rows.push(m); return; }
     const cur=[...ms].reverse().find(m=>m.started&&!m.finished)||[...ms].reverse().find(m=>m.started)||ms[0];
     rows.push(cur);
   });
   return rows;
 }
+function coachRaces(){ const set=new Set(); athGroups().forEach(g=>g.members.forEach(([,p])=>set.add(athLabel(p)))); return [...set]; }
+function coachSetRace(v){ window._coachRace=v; renderCoach(); }
 function openCoach(){
   hide('scr-profiles'); hide('scr-wizard'); hide('scr-plan'); el('scr-coach').classList.remove('hidden');
   renderCoach();
@@ -1410,7 +1414,11 @@ function renderCoach(){
     <div class="coach-wrap">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
         <div><div style="font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;color:var(--accent)">RUNNING TOOLS</div><h1 style="font-family:'Inter',sans-serif;font-size:1.8rem;font-weight:800">Dashboard</h1></div>
-        <button class="pab-btn" onclick="closeCoach()">← Atleti</button></div>
+        <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+          <label style="font-size:.72rem;color:var(--txt3)">Maratona</label>
+          <select class="text-input" style="width:auto;padding:.3rem .6rem;font-size:.8rem" onchange="coachSetRace(this.value)">
+            <option value="">Piano in corso (automatico)</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
+          <button class="pab-btn" onclick="closeCoach()">← Atleti</button></div></div>
       <div class="coach-kpis">${kpis}</div>
       <div class="coach-grid">
         <div class="coach-card"><div class="cc-t">Aderenza per atleta</div>${adhSvg}</div>
