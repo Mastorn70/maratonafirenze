@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Maratona Firenze — Piano Atleti</title>
+<title>Running Tools</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&family=Inter:wght@300;400;500;600&display=swap');
 :root{
@@ -812,7 +812,7 @@ details.fold .bal-body{padding:.2rem .9rem .7rem}
 <!-- ════ SCREENS ════ -->
 <!-- ════ LOADING ════ -->
 <div id="scr-loading" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;background:var(--bg);z-index:9999;">
-  <div style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;color:var(--txt)">Maratona Firenze</div>
+  <div style="font-family:'Inter',sans-serif;font-size:1.4rem;font-weight:800;color:var(--txt)">Running Tools</div>
   <div style="width:36px;height:36px;border:3px solid var(--b1);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;"></div>
   <div id="loading-msg" style="font-size:.72rem;color:var(--txt3);font-family:'DM Mono',monospace;">connessione a Firebase...</div>
 </div>
@@ -1288,9 +1288,9 @@ function renderProfiles(){
   const entries=Object.entries(store).filter(([,v])=>v&&v.name);
   scr.innerHTML=`
     <div style="margin-bottom:2rem;text-align:center">
-      <div style="font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:.6rem">FIRENZE · 29 NOVEMBRE 2026</div>
-      <h1 style="font-family:'Inter',sans-serif;font-size:clamp(2rem,6vw,3.5rem);font-weight:800;line-height:1.05;margin-bottom:.4rem">Chi sta correndo?</h1>
-      <p style="color:var(--txt3);font-size:.9rem">Seleziona il tuo profilo o creane uno nuovo</p>
+      <div style="font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:.6rem">RUNNING TOOLS</div>
+      <h1 style="font-family:'Inter',sans-serif;font-size:clamp(2rem,6vw,3.5rem);font-weight:800;line-height:1.05;margin-bottom:.4rem">Atleti</h1>
+      <p style="color:var(--txt3);font-size:.9rem">Seleziona un atleta o creane uno nuovo</p>
     </div>
     <div class="profiles-grid">
       ${athGroups().map(g=>{
