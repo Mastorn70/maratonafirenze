@@ -1918,6 +1918,8 @@ function renderTopbar(){
         <button class="amenu-item" onclick="openRomaPlan();closeAthleteMenu()">🏛 Crea piano Roma (dopo Firenze)</button>
           <button class="amenu-item" onclick="duplicateActiveProfile();closeAthleteMenu()">📄 Duplica piano su nuovo atleta</button>
         <button class="amenu-item" onclick="openBulkCalendar();closeAthleteMenu()">👥 Calendario per più atleti</button>
+        <button class="amenu-item" onclick="archSaveOpen();closeAthleteMenu()">📚 Archivia maratona corsa</button>
+        <button class="amenu-item" onclick="archOpen();closeAthleteMenu()">📚 Archivio maratone</button>
         <button class="amenu-item" onclick="printPlan();closeAthleteMenu()">🖨 Stampa / Salva PDF</button>
         <button class="amenu-item" onclick="exportOneJSON();closeAthleteMenu()">💾 Esporta profilo (JSON)</button>
         <button class="amenu-item" onclick="exportSecureBackup();closeAthleteMenu()">🔐 Backup protetto di tutti i profili</button>
@@ -2641,6 +2643,71 @@ function applyBalance(){
 // ═══════════════════════════════════════════════════════════════
 function bulkAthleteIds(){ return Object.keys(store).filter(k=>!k.startsWith('_')&&store[k]&&typeof store[k]==='object'&&store[k].name); }
 function bulkToggleAll(on){ bulkAthleteIds().forEach(id=>{ const c=document.getElementById('bkA_'+id); if(c) c.checked=on; }); }
+
+// ═══════════════════════════════════════════════════════════════
+// ARCHIVIO MARATONE: gare corse, condiviso tra tutti gli atleti (store._archive)
+// ═══════════════════════════════════════════════════════════════
+function archList(){ const a=(store&&store._archive)||{}; return Object.entries(a).filter(([,v])=>v&&v.sec).sort((x,y)=>String(y[1].date||'').localeCompare(String(x[1].date||''))); }
+function archFade(e){ if(!e.sec||!e.t30||e.t30>=e.sec-600) return null; return ((e.sec-e.t30)/12.195)/(e.t30/30)-1; }
+function archSaveOpen(){
+  const p=store[activePid]; if(!p) return;
+  const st=florenceStats(p), ref=(typeof refRaceOf==='function'?null:null);
+  const rome=p.planKind==='rome';
+  const sec=(p.refRace&&p.refRace.sec)||st.raceSec||(p.roma&&p.roma.florenceSec)||0;
+  const t30=(p.refRace&&p.refRace.t30)||(p.roma&&p.roma.t30)||0;
+  const nm=rome?'Maratona di Roma 2027':'Maratona di Firenze 2026', dt=rome?'2027-03-14':'2026-11-29';
+  const inp=(id,l,v,ph,ty)=>`<div><label class="field-label">${l}</label><input class="text-input" id="${id}" ${ty?`type="${ty}"`:''} value="${v}" placeholder="${ph||''}"></div>`;
+  el('modalBox').innerHTML=`
+    <div class="modal-header"><div><div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">📚 Archivia maratona corsa</div>
+      <div style="font-size:.78rem;color:var(--txt3)">${p.name} · entra nell'archivio condiviso con tutti gli atleti</div></div>
+      <button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="form-grid" style="margin-bottom:.6rem">
+      ${inp('arN','Gara',nm)}${inp('arD','Data',dt,'','date')}
+      ${inp('arT','Tempo finale (h:mm:ss)',sec?fmtHMS(sec):'','3:31:20')}${inp('arT30','Passaggio al 30° km',t30?fmtHMS(t30):'','2:30:00')}
+      ${inp('arL','Lungo più lungo in preparazione (km)',st.maxLong||'','34')}${inp('arK','Media km/sett. nelle ultime settimane',st.avgKm||'','60')}
+    </div>
+    <label class="field-label">Note (cosa ha funzionato, cosa no)</label>
+    <textarea class="text-input" id="arNote" rows="3" style="width:100%" placeholder="Es. cedimento dopo il 30°: pochi lunghi sopra i 28 km"></textarea>
+    <div style="display:flex;gap:.5rem;margin-top:.8rem"><button class="modal-btn save" onclick="archSaveDo()">Salva nell'archivio</button><button class="modal-btn" onclick="closeModal()">Annulla</button></div>`;
+  el('modal').classList.remove('hidden');
+}
+function archSaveDo(){
+  const p=store[activePid], sec=parseHMS(el('arT').value);
+  if(!sec||sec<9000||sec>26000){ showToast('Inserisci un tempo finale valido',true); return; }
+  const t30=parseHMS(el('arT30').value)||null;
+  store._archive=store._archive||{};
+  const id='m'+Date.now().toString(36);
+  store._archive[id]={name:el('arN').value.trim()||'Maratona',date:el('arD').value||'',athlete:p.name,sec,t30,
+    maxLong:+el('arL').value||null,avgKm:+el('arK').value||null,note:el('arNote').value.trim(),
+    goalMin:p.goalMin||null,profileKey:p.profileKey||null,planKind:p.planKind||'firenze',rules:p.planRules||null,ts:Date.now()};
+  saveStore(store); closeModal(); showToast('✓ Maratona archiviata');
+}
+function archOpen(pickMode){
+  const L=archList();
+  const rows=L.map(([id,e])=>{
+    const f=archFade(e), fl=f==null?'':(f>0.04?`<span style="color:#ef4444">cedimento +${Math.round(f*100)}%</span>`:`<span style="color:#22c55e">regolare</span>`);
+    return `<div style="border:1px solid var(--b1);border-radius:6px;padding:.6rem .8rem;margin-bottom:.5rem">
+      <div style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><b>${e.name}</b><span style="color:var(--txt3);font-size:.75rem">${e.date?e.date.split('-').reverse().join('/'):''} · ${e.athlete||''}</span></div>
+      <div style="font-size:.78rem;color:var(--txt2);margin:.25rem 0">${fmtHMS(e.sec)}${e.t30?' · 30 km '+fmtHMS(e.t30):''} ${fl}${e.maxLong?' · lungo max '+e.maxLong+' km':''}${e.avgKm?' · '+e.avgKm+' km/sett.':''}</div>
+      ${e.note?`<div style="font-size:.74rem;color:var(--txt3);margin-bottom:.35rem">${String(e.note).replace(/</g,'&lt;')}</div>`:''}
+      <div style="display:flex;gap:.4rem"><button class="modal-btn save" style="width:auto;padding:.3rem .8rem;font-size:.75rem" onclick="archUse('${id}')">Usa per nuova maratona</button>
+      <button class="modal-btn" style="width:auto;padding:.3rem .8rem;font-size:.75rem" onclick="archDel('${id}')">Elimina</button></div></div>`;}).join('');
+  el('modalBox').innerHTML=`
+    <div class="modal-header"><div><div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">📚 Archivio maratone</div>
+      <div style="font-size:.78rem;color:var(--txt3)">Condiviso tra tutti gli atleti · ${L.length} gare</div></div><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div style="max-height:58vh;overflow:auto">${rows||'<div style="color:var(--txt3);font-size:.85rem;padding:1rem 0">Nessuna maratona archiviata. Dal menu atleta scegli "Archivia maratona corsa".</div>'}</div>
+    ${store[activePid]?`<div style="margin-top:.6rem"><button class="modal-btn" onclick="archSaveOpen()">+ Archivia la maratona di ${store[activePid].name}</button></div>`:''}`;
+  el('modal').classList.remove('hidden');
+}
+function archDel(id){ const e=store._archive&&store._archive[id]; if(!e||!confirm('Eliminare "'+e.name+'" dall\'archivio condiviso?')) return; delete store._archive[id]; saveStore(store); archOpen(); }
+function archUse(id){
+  const e=store._archive&&store._archive[id], p=store[activePid]; if(!e||!p) return;
+  if(p.planKind==='rome'){ showToast('Apri un atleta con un piano non Roma',true); return; }
+  openRomaPlan();
+  const t=el('rmTime'); if(!t) return; t.value=fmtHMS(e.sec); const t3=el('rmT30'); if(t3) t3.value=e.t30?fmtHMS(e.t30):'';
+  romaCalc(); showToast('Dati caricati da: '+e.name);
+}
+
 function openBulkCalendar(){
   const ids=bulkAthleteIds(), ref=store[activePid]||store[ids[0]]||{};
   const typeOpts=(sel)=>[['rest','Riposo'],['cross','Cross'],['easy','Facile'],['medio','Medio'],['lungo','Lungo'],['rep','Ripetute']].map(([v,l])=>`<option value="${v}"${sel===v?' selected':''}>${l}</option>`).join('');
@@ -2961,6 +3028,7 @@ function openRomaPlan(){
     <div id="rmStepTitle" style="font-size:.95rem;font-weight:700;margin-bottom:.6rem"></div>
     <div style="max-height:58vh;overflow:auto;padding-right:.3rem">
     <div data-rmstep="0">
+      ${archList().length?`<div style="margin-bottom:.6rem"><label class="field-label">Prendi i dati da una maratona archiviata</label><select class="text-input" onchange="if(this.value)archUse(this.value)"><option value="">— scegli —</option>${archList().map(([i,e])=>`<option value="${i}">${e.name} · ${e.athlete||''} · ${fmtHMS(e.sec)}</option>`).join('')}</select></div>`:''}
       <div class="form-grid" style="margin-bottom:.6rem">
         <div><label class="field-label">Tempo fatto a Firenze (h:mm:ss)</label>
           <input class="text-input" id="rmTime" value="${st.raceSec?fmtHMS(st.raceSec):''}" placeholder="3:31:20" oninput="romaCalc()"></div>
