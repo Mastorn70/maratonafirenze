@@ -1267,6 +1267,20 @@ let wizStep=0, wizCfg={name:'',profileKey:'intermediate',goalMin:210,runDays:[0,
 // ═══════════════════════════════════════════════════════════════
 // PROFILES SCREEN
 // ═══════════════════════════════════════════════════════════════
+
+// ── Atleta con più maratone: i piani dello stesso atleta (es. "Mario" e "Mario · Roma") sono raggruppati ──
+function athKey(p){ return (p.groupId||String(p.name||'').split(' · ')[0]).trim(); }
+function athLabel(p){ return p.planKind==='rome'?'Roma 2027':(p.raceLabel||'Firenze 2026'); }
+function athGroups(){
+  const g={};
+  Object.entries(store).filter(([,p])=>p&&p.name&&!Array.isArray(p)).forEach(([pid,p])=>{ (g[athKey(p)]=g[athKey(p)]||[]).push([pid,p]); });
+  return Object.entries(g).map(([key,m])=>({key,members:m.sort((a,b)=>String((a[1].startDate||'2026-08-24'))<String((b[1].startDate||'2026-08-24'))?-1:1)}));
+}
+function athPlanSwitch(){
+  const p=store[activePid]; if(!p) return '';
+  const grp=athGroups().find(g=>g.key===athKey(p)); if(!grp||grp.members.length<2) return '';
+  return `<select class="text-input" style="width:auto;padding:.2rem .5rem;font-size:.74rem" onchange="selectProfile(this.value)" title="Cambia maratona">${grp.members.map(([pid,q])=>`<option value="${pid}"${pid===activePid?' selected':''}>${athLabel(q)}</option>`).join('')}</select>`;
+}
 function renderProfiles(){
   hide('scr-wizard'); hide('scr-plan');
   const scr=el('scr-profiles');
@@ -1279,22 +1293,25 @@ function renderProfiles(){
       <p style="color:var(--txt3);font-size:.9rem">Seleziona il tuo profilo o creane uno nuovo</p>
     </div>
     <div class="profiles-grid">
-      ${entries.map(([pid,p])=>{
+      ${athGroups().map(g=>{
+        const [pid,p]=g.members[g.members.length-1];
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
         const allS=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
           runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate})
           .flatMap(w=>w.sessions).filter(s=>s.type!=='rest');
         const done=Object.keys(p.log||{}).length;
         const pct=allS.length?Math.round(done/allS.length*100):0;
-        const nMiss=findLogIssues(p).length;
-        return `<button class="profile-card fade" onclick="selectProfile('${pid}')" style="border-color:${pd.color}22"
+        const nMiss=g.members.reduce((a,[,q])=>a+findLogIssues(q).length,0);
+        return `<div class="profile-card fade" style="border-color:${pd.color}22;cursor:default"
           onmouseover="this.style.borderColor='${pd.color}'" onmouseout="this.style.borderColor='${pd.color}22'">
+          <button style="all:unset;cursor:pointer;display:block;width:100%;text-align:center" onclick="selectProfile('${pid}')">
           <div class="avatar">${pd.icon}</div>
-          <div class="pname">${p.name}</div>
-          <div class="pgoal">${fmtGoal(p.goalMin||210)}</div>
-          <div>${buildRing(pct,22,3,pd.color,pct+'%')}</div>
+          <div class="pname">${g.key}</div>
+          <div class="pgoal">${fmtGoal(p.goalMin||210)} · ${athLabel(p)}</div>
+          <div>${buildRing(pct,22,3,pd.color,pct+'%')}</div></button>
+          ${g.members.length>1?`<div style="display:flex;gap:.3rem;justify-content:center;flex-wrap:wrap;margin-top:.5rem">${g.members.map(([i,q])=>`<button class="pab-btn" style="padding:.15rem .5rem;font-size:.68rem" onclick="selectProfile('${i}')">${athLabel(q)}</button>`).join('')}</div>`:''}
           ${nMiss?`<div style="margin-top:.4rem;font-size:.68rem;color:#f59e0b">⚠ ${nMiss} log da controllare</div>`:''}
-        </button>`;
+        </div>`;
       }).join('')}
       <button class="new-card fade" onclick="startWizard()">
         <div style="font-size:1.8rem">＋</div>
@@ -1867,11 +1884,12 @@ function renderAthleteSidebar(){
   sidebar.innerHTML=`
     <div class="athlete-sidebar-title">Atleti</div>
     <div class="athlete-list">
-      ${entries.map(([pid,p])=>{
+      ${athGroups().map(g=>{
+        const act=g.members.find(([pid])=>pid===activePid), [pid,p]=act||g.members[g.members.length-1];
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
-        return `<button class="athlete-switch-btn ${pid===activePid?'active':''}" onclick="selectProfile('${pid}')" ondblclick="openAthleteEditor('${pid}')" title="Doppio clic per modificare il piano">
+        return `<button class="athlete-switch-btn ${act?'active':''}" onclick="selectProfile('${pid}')" ondblclick="openAthleteEditor('${pid}')" title="Doppio clic per modificare il piano">
           <span class="athlete-switch-icon">${pd.icon}</span>
-          <span><span class="athlete-switch-name">${p.name}</span><span class="athlete-switch-goal">${fmtGoal(p.goalMin||210)}</span></span>
+          <span><span class="athlete-switch-name">${g.key}</span><span class="athlete-switch-goal">${fmtGoal(p.goalMin||210)}${g.members.length>1?' · '+g.members.length+' maratone':''}</span></span>
         </button>`;
       }).join('')}
     </div>
@@ -1896,7 +1914,7 @@ function renderTopbar(){
     `<button class="tab-btn ${activeTab===t?'active':''}" onclick="switchTab('${t}')">${i}</button>`).join('');
   el('topbar').innerHTML=`
     <button class="back-btn" onclick="renderProfiles()">←</button>
-    <span class="profile-badge">${pd.icon} ${p.name}</span>
+    <span class="profile-badge">${pd.icon} ${athKey(p)}</span>${athPlanSwitch()}
     <div class="goal-ctrl-wrap">
       <button class="goal-step-btn" onclick="stepGoal(-5)" title="- 5 min">−</button>
       <button class="goal-val-btn" id="topGoal" onclick="toggleGoalPicker()">${fmtGoal(p.goalMin||210)}</button>
@@ -3159,7 +3177,7 @@ function createRomaPlan(){
   const dd=rmReadDays(); if(dd.err){ showToast(dd.err,true); return; }
   const rd=dd.runDays, pid='a'+Date.now().toString(36), tp=ROME_TEMPLATES[window._romaTpl||0];
   store[pid]={
-    name:`${p.name} · Roma`, profileKey:p.profileKey||'intermediate', goalMin:v.goalMin,
+    groupId:athKey(p), name:`${p.name} · Roma`, profileKey:p.profileKey||'intermediate', goalMin:v.goalMin,
     runDays:[...rd], crossDay:dd.crossDay,
     garaTestWeek:11, garaTestDay:dd.longDay,
     dayTypes:dd.dayTypes,
