@@ -811,6 +811,25 @@ details.fold .bal-body{padding:.2rem .9rem .7rem}
 .coach-tbl th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:.1em;color:var(--txt3);padding:.4rem .5rem;border-bottom:1px solid var(--b1);white-space:nowrap}
 .coach-tbl td{padding:.5rem;border-bottom:1px solid var(--b1);white-space:nowrap}
 .coach-tbl tr:hover td{background:var(--b1)}
+
+svg.cv{width:100%;height:auto;display:block}
+.cbar{cursor:pointer}.cbar:hover text{fill:var(--txt)}.cbar:hover .grow{filter:brightness(1.2)}
+.grow{transform-box:fill-box;transform-origin:left;animation:cgrow .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cgrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:cdraw 1.1s ease forwards}
+@keyframes cdraw{to{stroke-dashoffset:0}}
+.cl{transition:opacity .15s}
+.ccol{fill:transparent}.ccol:hover{fill:var(--txt);fill-opacity:.06}
+.dn{cursor:default;transition:transform .15s,filter .15s;transform-origin:90px 90px;animation:cpop .6s ease both}
+.dn:hover{transform:scale(1.05);filter:brightness(1.15)}
+@keyframes cpop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.bub{cursor:pointer;transition:r .2s,fill-opacity .15s}.bub:hover{fill-opacity:1;stroke-width:3}
+.cleg-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.5rem}
+.cleg{display:inline-flex;align-items:center;gap:.4rem;background:var(--b1);border:1px solid transparent;border-radius:999px;padding:.2rem .7rem;font-size:.74rem;color:var(--txt2);cursor:pointer}
+.cleg span{width:10px;height:10px;border-radius:50%}.cleg:hover{border-color:var(--b2)}.cleg.off{opacity:.4;text-decoration:line-through}
+.cc-h{font-weight:400;color:var(--txt3);font-size:.68rem;margin-left:.4rem}
+#cTip{position:fixed;display:none;z-index:10000;pointer-events:none;background:var(--surf);color:var(--txt);border:1px solid var(--b2);border-radius:6px;padding:.5rem .7rem;font-size:.74rem;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:260px}
+@media (prefers-reduced-motion:reduce){.grow,.draw,.dn{animation:none}.draw{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
@@ -1369,36 +1388,70 @@ function renderCoach(){
   const withEst=R.filter(r=>r.est&&r.nLog>3), dEst=withEst.length?withEst.reduce((a,r)=>a+(r.est-r.goalSec),0)/withEst.length:null;
   const kpi=(l,v,sub,c)=>`<div class="coach-kpi"><div class="ck-l">${l}</div><div class="ck-v" style="${c?'color:'+c:''}">${v}</div><div class="ck-s">${sub||''}</div></div>`;
   const fmtD=sec=>(sec<0?'−':'+')+Math.floor(Math.abs(sec)/60)+"'"+String(Math.round(Math.abs(sec)%60)).padStart(2,'0')+'"';
+  const T_h=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=Math.round(sec%60);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');};
   const kpis=[kpi('Atleti',R.length,act.length+' con piano in corso'),
     kpi('Aderenza media',avgAdh==null?'—':avgAdh+'%','sessioni svolte / previste',avgAdh==null?'':avgAdh>=85?'#22c55e':avgAdh>=70?'#f59e0b':'#ef4444'),
     kpi('Km ultimi 7 gg',Math.round(km7),'somma di tutti gli atleti'),
     kpi('Sessioni completate',sessDone,'dall\'inizio dei piani'),
     kpi('Da seguire',alertN,alertN?'atleti con avvisi':'nessun avviso',alertN?'#f59e0b':'#22c55e'),
     kpi('Stima vs obiettivo',dEst==null?'—':fmtD(dEst),'media modello (stimata)',dEst==null?'':dEst>60?'#f59e0b':'#22c55e')].join('');
-  // grafico 1: aderenza per atleta (barre orizzontali)
-  const bw=420, rh=26;
-  const adhSvg=`<svg viewBox="0 0 ${bw+150} ${R.length*rh+10}" style="width:100%;height:auto">${R.map((r,i)=>{
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const hid=(window._coachHide=window._coachHide||{});
+  const col=i=>pal[i%pal.length];
+  const tipA=r=>esc(`<b>${r.name}</b> · ${r.label}<br>Aderenza: <b>${r.adh==null?'—':r.adh+'%'}</b> (${r.done}/${r.sched} sessioni)<br>Settimana ${r.started?(r.wi+1)+'/'+r.N:'—'} · km 7 gg: ${Math.round(r.km7)}`);
+  // 1) aderenza: barre animate, tooltip e clic per aprire l'atleta
+  const bw=420, rh=28;
+  const adhSvg=`<svg viewBox="0 0 ${bw+150} ${R.length*rh+10}" class="cv">${R.map((r,i)=>{
     const v=r.adh==null?0:r.adh, c=r.adh==null?'#667':v>=85?'#22c55e':v>=70?'#f59e0b':'#ef4444';
-    return `<text x="0" y="${i*rh+17}" fill="var(--txt2)" font-size="12">${r.name.slice(0,14)}</text><rect x="100" y="${i*rh+5}" width="${bw}" height="14" rx="3" fill="var(--b1)"/><rect x="100" y="${i*rh+5}" width="${bw*v/100}" height="14" rx="3" fill="${c}"/><text x="${100+bw+6}" y="${i*rh+17}" fill="var(--txt2)" font-size="11">${r.adh==null?'—':v+'%'}</text>`;}).join('')}</svg>`;
-  // grafico 2: km settimanali fatti per atleta
-  const Nmax=Math.max(1,...R.map(r=>r.N)), mx=Math.max(10,...R.map(r=>Math.max(...r.wkDone,...r.wkPlan))), W=640,H=210,L=34,B=22,T=8;
-  const X=i=>L+(W-L-8)*i/Math.max(1,Nmax-1), Y=v=>T+(H-T-B)*(1-v/mx);
+    return `<g class="cbar" data-tip="${tipA(r)}" data-open="${r.pid}"><rect x="0" y="${i*rh}" width="${bw+150}" height="${rh}" fill="transparent"/>
+      <text x="0" y="${i*rh+18}" fill="var(--txt2)" font-size="12">${r.name.slice(0,14)}</text><rect x="100" y="${i*rh+6}" width="${bw}" height="14" rx="3" fill="var(--b1)"/>
+      <rect class="grow" x="100" y="${i*rh+6}" width="${bw*v/100}" height="14" rx="3" fill="${c}" style="animation-delay:${i*60}ms"/><text x="${100+bw+8}" y="${i*rh+18}" fill="var(--txt2)" font-size="11">${r.adh==null?'—':v+'%'}</text></g>`;}).join('')}</svg>`;
+  // 2) km settimanali: legenda cliccabile (mostra/nascondi), evidenziazione, cursore con tooltip per settimana
+  const vis=R.map((r,i)=>({r,i})).filter(o=>!hid[o.r.pid]);
+  const Nmax=Math.max(1,...R.map(r=>r.N)), mx=Math.max(10,...vis.map(o=>Math.max(...o.r.wkDone,...o.r.wkPlan)),10), W=700,H=230,L=34,B=22,T=10;
+  const X=i=>L+(W-L-10)*i/Math.max(1,Nmax-1), Y=v=>T+(H-T-B)*(1-v/mx), colW=(W-L-10)/Math.max(1,Nmax-1);
   const grid=[0,.25,.5,.75,1].map(t=>`<line x1="${L}" x2="${W}" y1="${Y(mx*t)}" y2="${Y(mx*t)}" stroke="var(--b1)"/><text x="0" y="${Y(mx*t)+4}" fill="var(--txt3)" font-size="10">${Math.round(mx*t)}</text>`).join('');
   const xl=Array.from({length:Nmax},(_,i)=>`<text x="${X(i)}" y="${H-6}" fill="var(--txt3)" font-size="9" text-anchor="middle">${i+1}</text>`).join('');
-  const lines=R.map((r,i)=>{ const c=pal[i%pal.length], last=Math.min(r.wi,r.N-1);
+  const lines=vis.map(({r,i})=>{ const c=col(i), last=Math.min(r.wi,r.N-1);
     const pts=r.wkDone.map((v,k)=>k<=last?`${X(k)},${Y(v)}`:null).filter(Boolean).join(' ');
-    return `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2"/>`+r.wkDone.map((v,k)=>k<=last?`<circle cx="${X(k)}" cy="${Y(v)}" r="2.5" fill="${c}"/>`:'').join('')
-      +`<polyline points="${r.wkPlan.map((v,k)=>`${X(k)},${Y(v)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>`; }).join('');
-  const legend=R.map((r,i)=>`<span style="display:inline-flex;align-items:center;gap:.3rem;margin-right:.9rem;font-size:.72rem;color:var(--txt2)"><span style="width:10px;height:3px;background:${pal[i%pal.length]}"></span>${r.name}</span>`).join('');
-  const wkSvg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${xl}${lines}</svg>`;
-  // grafico 3: stima vs obiettivo (minuti)
+    return `<g class="cl" data-p="${r.pid}"><polyline points="${r.wkPlan.map((v,k)=>`${X(k)},${Y(v)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>
+      <polyline class="draw" pathLength="1" points="${pts}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>`
+      +r.wkDone.map((v,k)=>k<=last?`<circle cx="${X(k)}" cy="${Y(v)}" r="3" fill="${c}"/>`:'').join('')+`</g>`; }).join('');
+  const cols=Array.from({length:Nmax},(_,k)=>{
+    const rowsT=vis.filter(o=>k<o.r.N).map(o=>`<span style="color:${col(o.i)}">●</span> ${o.r.name}: <b>${Math.round(o.r.wkDone[k]||0)}</b> / ${Math.round(o.r.wkPlan[k]||0)} km${k>o.r.wi?' (futura)':''}`).join('<br>');
+    return `<rect class="ccol" x="${X(k)-colW/2}" y="${T}" width="${colW}" height="${H-T-B}" data-tip="${esc('<b>Settimana '+(k+1)+'</b><br>'+(rowsT||'—'))}"/>`; }).join('');
+  const legend=R.map((r,i)=>`<button class="cleg${hid[r.pid]?' off':''}" onclick="coachToggle('${r.pid}')" onmouseover="coachHl('${r.pid}')" onmouseout="coachHl('')"><span style="background:${col(i)}"></span>${r.name}</button>`).join('');
+  const wkSvg=`<svg viewBox="0 0 ${W} ${H}" class="cv" id="cWk">${grid}${xl}${cols}${lines}</svg>`;
+  // 3) stima vs obiettivo
   const es=R.filter(r=>r.est&&r.nLog>3);
   const ext=Math.max(5,...es.map(r=>Math.abs(r.est-r.goalSec)/60)), cw=420;
-  const estSvg=es.length?`<svg viewBox="0 0 ${cw+150} ${es.length*rh+10}" style="width:100%;height:auto"><line x1="${100+cw/2}" x2="${100+cw/2}" y1="0" y2="${es.length*rh+6}" stroke="var(--txt3)"/>${es.map((r,i)=>{
+  const estSvg=es.length?`<svg viewBox="0 0 ${cw+150} ${es.length*rh+10}" class="cv"><line x1="${100+cw/2}" x2="${100+cw/2}" y1="0" y2="${es.length*rh+6}" stroke="var(--txt3)"/>${es.map((r,i)=>{
     const d=(r.est-r.goalSec)/60, w=cw/2*Math.min(1,Math.abs(d)/ext), c=d>2?'#f59e0b':'#22c55e';
-    return `<text x="0" y="${i*rh+17}" fill="var(--txt2)" font-size="12">${r.name.slice(0,14)}</text><rect x="${d<0?100+cw/2-w:100+cw/2}" y="${i*rh+5}" width="${w}" height="14" rx="3" fill="${c}"/><text x="${d<0?100+cw/2-w-4:100+cw/2+w+4}" y="${i*rh+17}" fill="var(--txt2)" font-size="11" text-anchor="${d<0?'end':'start'}">${fmtD(d*60)}</text>`;}).join('')}</svg>
+    const tip=esc(`<b>${r.name}</b><br>Obiettivo ${T_h(r.goalSec)} · stima ${T_h(r.est)}<br>${fmtD(d*60)} rispetto all'obiettivo`);
+    return `<g class="cbar" data-tip="${tip}" data-open="${r.pid}"><rect x="0" y="${i*rh}" width="${cw+150}" height="${rh}" fill="transparent"/><text x="0" y="${i*rh+18}" fill="var(--txt2)" font-size="12">${r.name.slice(0,14)}</text>
+      <rect class="grow" style="transform-origin:${100+cw/2}px 0;animation-delay:${i*60}ms" x="${d<0?100+cw/2-w:100+cw/2}" y="${i*rh+6}" width="${w}" height="14" rx="3" fill="${c}"/>
+      <text x="${d<0?100+cw/2-w-4:100+cw/2+w+4}" y="${i*rh+18}" fill="var(--txt2)" font-size="11" text-anchor="${d<0?'end':'start'}">${fmtD(d*60)}</text></g>`;}).join('')}</svg>
     <div style="font-size:.68rem;color:var(--txt3)">← più veloce dell'obiettivo · più lenta →. Stima del modello, non validata.</div>`
     :'<div style="font-size:.78rem;color:var(--txt3)">Servono almeno 4 log per stimare.</div>';
+  // 4) ciambella: stato degli atleti
+  const cats=[['In regola',R.filter(r=>r.started&&!r.finished&&!r.alerts.length),'#22c55e'],['Da seguire',R.filter(r=>r.alerts.length),'#f59e0b'],['Non iniziati',R.filter(r=>!r.started),'#6f9bd1'],['Conclusi',R.filter(r=>r.finished&&!r.alerts.length),'#8a8f98']].filter(c=>c[1].length);
+  const tot=R.length||1; let ang=-Math.PI/2; const cx=90,cy=90,ro=78,ri=50;
+  const arcs=cats.map(([l,m,c])=>{ const a0=ang, a1=ang+2*Math.PI*m.length/tot; ang=a1; const lg=a1-a0>Math.PI?1:0, f=a=>[cx+Math.cos(a)*ro,cy+Math.sin(a)*ro], g=a=>[cx+Math.cos(a)*ri,cy+Math.sin(a)*ri];
+    const P=m.length===tot?[f(a0),f(a0+Math.PI),f(a1-1e-3)]:null;
+    const d=m.length===tot?`M${cx},${cy-ro} A${ro},${ro} 0 1 1 ${cx-.01},${cy-ro} L${cx-.01},${cy-ri} A${ri},${ri} 0 1 0 ${cx},${cy-ri} Z`
+      :`M${f(a0)} A${ro},${ro} 0 ${lg} 1 ${f(a1)} L${g(a1)} A${ri},${ri} 0 ${lg} 0 ${g(a0)} Z`;
+    return `<path class="dn" d="${d}" fill="${c}" data-tip="${esc('<b>'+l+'</b> · '+m.length+'<br>'+m.map(r=>r.name).join(', '))}"/>`; }).join('');
+  const donut=`<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap"><svg viewBox="0 0 180 180" style="width:180px"><g>${arcs}</g><text x="90" y="88" text-anchor="middle" font-size="30" font-weight="700" fill="var(--txt)" font-family="DM Mono,monospace">${R.length}</text><text x="90" y="106" text-anchor="middle" font-size="10" fill="var(--txt3)">atleti</text></svg>
+    <div style="font-size:.78rem;color:var(--txt2)">${cats.map(([l,m,c])=>`<div style="margin:.2rem 0"><span style="color:${c}">●</span> ${l} <b>${m.length}</b></div>`).join('')}</div></div>`;
+  // 5) bolle: aderenza (x) vs km ultimi 7 giorni (y), raggio = settimana del piano
+  const bx0=40,bW=440,bH=250,bB=26,by0=10, bmx=Math.max(20,...R.map(r=>r.km7))*1.1;
+  const BX=v=>bx0+(bW-bx0-12)*v/100, BY=v=>by0+(bH-by0-bB)*(1-v/bmx);
+  const bub=R.map((r,i)=>`<circle class="bub" cx="${BX(r.adh==null?0:r.adh)}" cy="${BY(r.km7)}" r="${6+((r.started?r.wi+1:0)/Math.max(1,r.N))*14}" fill="${col(i)}" fill-opacity=".72" stroke="${col(i)}" data-tip="${tipA(r)}" data-open="${r.pid}"/>`
+    +`<text x="${BX(r.adh==null?0:r.adh)}" y="${BY(r.km7)-12-((r.started?r.wi+1:0)/Math.max(1,r.N))*14}" text-anchor="middle" font-size="11" fill="var(--txt2)" pointer-events="none">${r.name.slice(0,10)}</text>`).join('');
+  const bGrid=[0,25,50,75,100].map(v=>`<line x1="${BX(v)}" x2="${BX(v)}" y1="${by0}" y2="${bH-bB}" stroke="var(--b1)"/><text x="${BX(v)}" y="${bH-8}" text-anchor="middle" font-size="10" fill="var(--txt3)">${v}%</text>`).join('')
+    +[0,.5,1].map(t=>`<line x1="${bx0}" x2="${bW}" y1="${BY(bmx*t)}" y2="${BY(bmx*t)}" stroke="var(--b1)"/><text x="0" y="${BY(bmx*t)+4}" font-size="10" fill="var(--txt3)">${Math.round(bmx*t)}</text>`).join('')
+    +`<rect x="${BX(0)}" y="${by0}" width="${BX(70)-BX(0)}" height="${bH-bB-by0}" fill="#ef4444" opacity=".05"/>`;
+  const bubSvg=`<svg viewBox="0 0 ${bW} ${bH}" class="cv">${bGrid}${bub}</svg><div style="font-size:.68rem;color:var(--txt3)">x = aderenza · y = km ultimi 7 giorni · dimensione = avanzamento del piano · zona rossa: aderenza sotto il 70%</div>`;
   const T_=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h+':'+String(m).padStart(2,'0');};
   const rowsHtml=R.map(r=>`<tr onclick="coachOpenAthlete('${r.pid}')" style="cursor:pointer">
     <td><b>${r.name}</b><div style="font-size:.68rem;color:var(--txt3)">${r.label}</div></td>
@@ -1421,14 +1474,32 @@ function renderCoach(){
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
       <div class="coach-kpis">${kpis}</div>
       <div class="coach-grid">
-        <div class="coach-card"><div class="cc-t">Aderenza per atleta</div>${adhSvg}</div>
+        <div class="coach-card"><div class="cc-t">Stato degli atleti</div>${donut}</div>
+        <div class="coach-card"><div class="cc-t">Aderenza per atleta <span class="cc-h">clic per aprire</span></div>${adhSvg}</div>
+      </div>
+      <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Km settimanali <span class="cc-h">linea piena = fatti · tratteggio = piano · clic sui nomi per nascondere</span></div><div class="cleg-row">${legend}</div>${wkSvg}</div>
+      <div class="coach-grid" style="margin-top:1rem">
+        <div class="coach-card"><div class="cc-t">Aderenza e carico</div>${bubSvg}</div>
         <div class="coach-card"><div class="cc-t">Stima gara vs obiettivo</div>${estSvg}</div>
       </div>
-      <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Km settimanali fatti <span style="font-weight:400;color:var(--txt3)">(linea piena) vs piano (tratteggio), per settimana</span></div>${wkSvg}<div style="margin-top:.4rem">${legend}</div></div>
       <div class="coach-card" style="margin-top:1rem;overflow:auto"><div class="cc-t">Atleti</div>
         <table class="coach-tbl"><thead><tr><th>Atleta</th><th>Settimana</th><th>Obiettivo</th><th>Aderenza</th><th>Km sett. (fatti/piano)</th><th>Km 7 gg</th><th>Ultimo log</th><th>Stima</th><th>Stato</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
     </div>`;
 }
+function coachToggle(pid){ const h=(window._coachHide=window._coachHide||{}); h[pid]=!h[pid]; renderCoach(); }
+function coachHl(pid){ document.querySelectorAll('#scr-coach .cl').forEach(g=>{ g.style.opacity=(!pid||g.dataset.p===pid)?1:.15; }); }
+(function(){
+  let tip=null;
+  const mk=()=>{ if(!tip){ tip=document.createElement('div'); tip.id='cTip'; document.body.appendChild(tip);} return tip; };
+  document.addEventListener('mousemove',e=>{
+    const t=e.target.closest&&e.target.closest('#scr-coach [data-tip]'); const d=mk();
+    if(!t){ d.style.display='none'; return; }
+    d.innerHTML=t.getAttribute('data-tip'); d.style.display='block';
+    const w=d.offsetWidth, h=d.offsetHeight; let x=e.clientX+14, y=e.clientY+14;
+    if(x+w>innerWidth-8) x=e.clientX-w-14; if(y+h>innerHeight-8) y=e.clientY-h-14; d.style.left=x+'px'; d.style.top=y+'px';
+  });
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('#scr-coach [data-open]'); if(t){ const d=document.getElementById('cTip'); if(d) d.style.display='none'; coachOpenAthlete(t.getAttribute('data-open')); } });
+})();
 function renderProfiles(){
   hide('scr-wizard'); hide('scr-plan'); hide('scr-coach');
   const scr=el('scr-profiles');
