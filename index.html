@@ -1036,10 +1036,12 @@ function loadStore() {
 }
 
 let _saveVer = 0, _pendingStore = null;
+function coachRefresh(){ try{ const c=document.getElementById('scr-coach'); if(c&&!c.classList.contains('hidden')&&typeof renderCoach==='function') renderCoach(); }catch(e){} }
 function saveStore(s) {
   // salvataggio locale immediato + marcatore "da sincronizzare" finché Firebase non conferma la scrittura
   try { localStorage.setItem('mfv3', JSON.stringify(s)); localStorage.setItem('mfv3_dirty','1'); } catch {}
   _pendingStore = s; _saveVer++;
+  setTimeout(coachRefresh,0);
   if (!_fbInitialized) return;
   clearTimeout(_saveTimeout);
   _saveTimeout = setTimeout(fbFlush, 250);
@@ -1098,6 +1100,7 @@ async function syncFromFirebase() {
       startScreen();
     } else {
       // Aggiornamento in tempo reale successivo al primo
+      coachRefresh();
       if (activePid && store[activePid]) {
         // Utente gia' sulla dashboard: aggiorna solo i dati senza cambiare schermata
         const p = store[activePid];
@@ -1479,15 +1482,15 @@ function coachPerf(r){
       <div class="pt-v" style="color:${col}">${dp==null?'—':(dp>0?'+':'−')+Math.abs(Math.round(dp))+'"'}</div>
       <div class="pt-s">${q.n}/${q.sch} sess. · km ${kmR==null?'—':kmR+'%'}</div></div>`;
   }).join('');
-  if(r.nLog<3) return `<div class="ptiles">${tiles}</div><div class="pt-s" style="padding:.6rem 0">Nessun commento: servono almeno 3 log per mostrare vettori e curve.</div>`;
+  if(r.nLog<1) return `<div class="ptiles">${tiles}</div><div class="pt-s" style="padding:.6rem 0">Nessun log: i vettori compaiono dal primo allenamento registrato.</div>`;
   // mini grafico vettori: km settimanali per tipo (barre impilate) + curve tenuta e ritmo
   const N=r.N, W=300,H=70, mxk=Math.max(10,...Array.from({length:N},(_,k)=>Object.values(r.vec.byType).reduce((a,v)=>a+(v[k]||0),0)));
   const bw=(W-6)/N, CVc={easy:'#7fa893',medio:'#c0a672',lungo:'#b27d88',rep:'#9a92b8',test:'#6aa8a4'};
   let bars='';
   for(let k=0;k<N;k++){ let y=H-4; ['easy','medio','rep','lungo','test'].forEach(t=>{ const v=r.vec.byType[t][k]||0; if(v<=0) return; const h=(H-12)*v/mxk; y-=h; bars+=`<rect x="${3+k*bw+1}" y="${y}" width="${bw-2}" height="${h}" fill="${CVc[t]}" opacity=".75"/>`; }); }
   const ln=(arr,mx,c)=>arr.length?`<polyline points="${arr.map((v,k)=>`${3+k*bw+bw/2},${H-4-(H-12)*Math.min(1,v/mx)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1.8"/>`:'';
-  const mini=`<svg viewBox="0 0 ${W} ${H}" class="cv" data-tip="${('<b>Vettori di allenamento</b><br>Barre: km per tipo (reali, da log)<br><span style=&quot;color:#6f9bd1&quot;>●</span> curva di tenuta · <span style=&quot;color:#f59e0b&quot;>●</span> curva del ritmo').replace(/"/g,'&quot;')}">${bars}${ln(r.vec.ten,45,'#6f9bd1')}${ln(r.vec.sIdx,100,'#f59e0b')}</svg>`;
-  return `<div class="ptiles">${tiles}</div>${mini}<div class="pt-s" style="margin-top:.1rem">km per tipo (barre) · tenuta <span style="color:#6f9bd1">●</span> · ritmo <span style="color:#f59e0b">●</span></div>`;
+  const mini=`<svg viewBox="0 0 ${W} ${H}" class="cv" data-tip="${('<b>Vettori di allenamento</b><br>Barre: km per tipo (reali, da log)<br><span style=&quot;color:#6f9bd1&quot;>●</span> curva di tenuta · <span style=&quot;color:#f59e0b&quot;>●</span> curva del ritmo').replace(/"/g,'&quot;')}">${bars}${r.nLog>=3?ln(r.vec.ten,45,'#6f9bd1')+ln(r.vec.sIdx,100,'#f59e0b'):''}</svg>`;
+  return `<div class="ptiles">${tiles}</div>${mini}<div class="pt-s" style="margin-top:.1rem">${r.nLog>=3?'km per tipo (barre) · tenuta <span style="color:#6f9bd1">●</span> · ritmo <span style="color:#f59e0b">●</span>':'km per tipo · le curve compaiono dal 3° log'}</div>`;
 }
 function coachGauges(R){
   return R.map(r=>{
@@ -1500,12 +1503,11 @@ function coachGauges(R){
   }).join('');
 }
 function coachScores(r){
-  if(r.nLog<3) return ['Costanza','Volume','Velocità','Soglia','Resistenza','Tenuta','Ritmo'].map(l=>[l,null]);
   const cl=x=>Math.max(0,Math.min(100,x));
   const pace=t=>{ const q=r.perf[t]; if(!q.dp.length) return null; const dp=q.dp.reduce((a,x)=>a+x,0)/q.dp.length; return cl(100-Math.max(0,dp)*5); };
   const kmr=t=>{ const q=r.perf[t]; return q.kp>0?cl(q.kl/q.kp*100):null; };
   const vol=r.kmSchedPlan>0&&r.nLog?cl(r.kmSchedDone/r.kmSchedPlan*100):null;
-  const wk=Math.min(Math.max(r.wi,0),r.N-1), ten=r.vec.ten.length&&r.nLog?cl(r.vec.ten[wk]/45*100):null, rit=r.vec.sIdx.length&&r.nLog?cl(r.vec.sIdx[wk]):null;
+  const wk=Math.min(Math.max(r.wi,0),r.N-1), ten=r.vec.ten.length&&r.nLog>=3?cl(r.vec.ten[wk]/45*100):null, rit=r.vec.sIdx.length&&r.nLog>=3?cl(r.vec.sIdx[wk]):null;
   const lu=(pace('lungo')==null&&kmr('lungo')==null)?null:((pace('lungo')??kmr('lungo'))*.5+(kmr('lungo')??pace('lungo'))*.5);
   return [['Costanza',r.adh==null?null:cl(r.adh)],['Volume',vol],['Velocità',pace('rep')],['Soglia',pace('medio')],['Resistenza',lu],['Tenuta',ten],['Ritmo',rit]];
 }
@@ -1519,7 +1521,7 @@ function coachRadar(R,pal){
     const pts=sc.map(([,v],k)=>P(k,v==null?0:v).join(',')).join(' ');
     const dots=sc.map(([l,v],k)=>{ const [x,y]=P(k,v==null?0:v); const tip=`<b>${r.name}</b> · ${l}<br>${v==null?'dati insufficienti':Math.round(v)+'/100'}`.replace(/"/g,'&quot;'); return `<circle class="rdot" cx="${x}" cy="${y}" r="5" fill="${c}" data-tip="${tip}"/>`; }).join('');
     return `<g class="cl rad" data-p="${r.pid}"><polygon points="${pts}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>${dots}</g>`; }).join('');
-  const best=vis.map(({r,sc})=>{ const ok=sc.filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]); return ok.length>=3?`<div style="margin:.15rem 0"><b>${r.name}</b>: forte in <span style="color:#22c55e">${ok[0][0]}</span>${ok.length>1?`, da lavorare: <span style="color:#f59e0b">${ok[ok.length-1][0]}</span>`:''}</div>`:`<div style="margin:.15rem 0;color:var(--txt3)"><b>${r.name}</b>: dati insufficienti (servono almeno 3 log)</div>`; }).join('');
+  const best=vis.map(({r,sc})=>{ const ok=sc.filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]); return ok.length>=2?`<div style="margin:.15rem 0"><b>${r.name}</b>: forte in <span style="color:#22c55e">${ok[0][0]}</span>${ok.length>1?`, da lavorare: <span style="color:#f59e0b">${ok[ok.length-1][0]}</span>`:''}</div>`:`<div style="margin:.15rem 0;color:var(--txt3)"><b>${r.name}</b>: dati insufficienti (servono più log)</div>`; }).join('');
   return `<svg viewBox="0 0 380 340" class="cv" style="max-width:400px;margin:0 auto">${rings}${axes}${polys}</svg>
     <div style="font-size:.78rem;color:var(--txt2);margin-top:.3rem">${best}</div>
     <div style="font-size:.66rem;color:var(--txt3);margin-top:.3rem">0–100 per asse. Costanza = aderenza · Volume = km fatti/previsti · Velocità/Soglia = ritmo di ripetute/medi rispetto all'atteso (−5 punti per ogni secondo/km in più) · Resistenza = lungo (ritmo e km) · Tenuta e Ritmo = curve del modello (non validate).</div>`;
