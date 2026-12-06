@@ -863,6 +863,7 @@ svg.cv{width:100%;height:auto;display:block}
   .cbar text{font-size:15px}
   svg.cv .cbar text:last-child{font-size:14px}
 }
+.rbadge{display:inline-block;border:1px solid;border-radius:999px;padding:.12rem .6rem;font-size:.72rem;font-weight:600}
 </style>
 </head>
 <body>
@@ -1399,6 +1400,15 @@ function coachMetrics(pid){
     let est=null;
     try{ const cs=curveSeries('real'); const last=cs.out[cs.days-2]||cs.out[cs.out.length-1]; est=predictedTime(last); }catch(e){}
     const goalSec=(p.goalMin||210)*60;
+    // esito gara: dal log della sessione gara (ritmo × 42,195 km)
+    let result=null;
+    if(finished){
+      let raceSec=null;
+      plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='race') return; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ const ps=parsePaceToSec(l.pace); if(ps) raceSec=Math.round(ps*42.195); } }));
+      if(raceSec==null){ const fs=florenceStats(p).raceSec; if(fs) raceSec=fs; }
+      if(raceSec==null) result={status:'nd'};
+      else { const d=raceSec-goalSec; result={sec:raceSec,delta:d,status:d<=0?'hit':d<=goalSec*0.01?'near':'miss'}; }
+    }
     const daysSince=lastDate?Math.floor((now-lastDate.getTime())/864e5):null;
     const issues=(()=>{ try{ return findLogIssues(p).length; }catch(e){ return 0; } })();
     const adh=(sched&&Object.keys(lg).length)?Math.round(done/sched*100):null;
@@ -1410,7 +1420,7 @@ function coachMetrics(pid){
     }
     if(issues) alerts.push(issues+' log da controllare');
     if(est&&est>goalSec*1.03&&Object.keys(lg).length>3) alerts.push('stima oltre obiettivo');
-    return {pid,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
+    return {pid,result,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
   } finally { activePid=sv.a; plan=sv.pl; zones=sv.z; START=sv.S; PLAN_KIND=sv.K; PLAN_N=sv.N; PLAN_RACE=sv.R; }
 }
 function coachRows(){
@@ -1433,6 +1443,15 @@ function openCoach(fromPlan){
 }
 function closeCoach(){ el('scr-coach').classList.add('hidden'); if(window._coachFromPlan&&store[activePid]){ show('scr-plan'); } else renderProfiles(); }
 function coachOpenAthlete(pid){ el('scr-coach').classList.add('hidden'); window._coachFromPlan=false; selectProfile(pid); }
+function coachResultHtml(r,long){
+  const x=r.result; if(!x) return '';
+  const T=sec=>{const a=Math.abs(sec),m=Math.floor(a/60),s=Math.round(a%60);return (sec<0?'−':'+')+m+"'"+String(s).padStart(2,'0')+'"';};
+  if(x.status==='nd') return `<span class="rbadge" style="color:#8a8f98;border-color:#8a8f9855">Gara non registrata</span>`;
+  const c=x.status==='hit'?'#22c55e':x.status==='near'?'#f59e0b':'#ef4444';
+  const l=x.status==='hit'?'Target centrato':x.status==='near'?'Quasi centrato':'Target mancato';
+  return `<span class="rbadge" style="color:${c};border-color:${c}66;background:${c}14">${x.status==='hit'?'✓':x.status==='near'?'≈':'✗'} ${l}${long?` · ${T_hms(x.sec)} (${T(x.delta)})`:''}</span>`;
+}
+function T_hms(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=Math.round(sec%60);return h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
 function coachGauge(v,min,max,z1,z2,txt,label,sub){
   // tachimetro a semicerchio: zone rosso/giallo/verde, lancetta animata
   const R=52,cx=64,cy=62, t=x=>Math.max(0,Math.min(1,(x-min)/(max-min)));
@@ -1471,7 +1490,7 @@ function coachGauges(R){
   return R.map(r=>{
     const vol=r.kmSchedPlan>0&&r.nLog?Math.min(130,Math.round(r.kmSchedDone/r.kmSchedPlan*100)):null;
     const rd=(r.est&&r.nLog>3)?Math.round(r.goalSec/r.est*100):null;
-    return `<div class="coach-card gcard" data-open="${r.pid}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.name}</b><span style="font-size:.7rem;color:var(--txt3)">${r.label} · ${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</span></div>
+    return `<div class="coach-card gcard" data-open="${r.pid}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.name}</b><span style="font-size:.7rem;color:var(--txt3)">${r.label} · ${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</span></div>${r.result?`<div style="margin:.35rem 0 .1rem">${coachResultHtml(r,true)}</div>`:''}
       <div class="gauges">${coachGauge(r.adh,0,100,70,85,r.adh==null?'—':r.adh+'%','Aderenza','sessioni svolte / previste')}
       ${coachGauge(vol,0,130,70,90,vol==null?'—':vol+'%','Volume','km fatti / km previsti finora')}
       ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div>${coachPerf(r)}</div>`;
@@ -1510,7 +1529,8 @@ function renderCoach(){
   const kpi=(l,v,sub,c)=>`<div class="coach-kpi"><div class="ck-l">${l}</div><div class="ck-v" style="${c?'color:'+c:''}">${v}</div><div class="ck-s">${sub||''}</div></div>`;
   const fmtD=sec=>(sec<0?'−':'+')+Math.floor(Math.abs(sec)/60)+"'"+String(Math.round(Math.abs(sec)%60)).padStart(2,'0')+'"';
   const T_h=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=Math.round(sec%60);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');};
-  const kpis=[kpi('Atleti',R.length,act.length+' con piano in corso'),
+  const fin=R.filter(r=>r.result&&r.result.status!=='nd'), hit=fin.filter(r=>r.result.status==='hit').length;
+  const kpis=[...(fin.length?[kpi('Target centrati',hit+'/'+fin.length,'piani conclusi con gara registrata',hit===fin.length?'#22c55e':hit?'#f59e0b':'#ef4444')]:[]),kpi('Atleti',R.length,act.length+' con piano in corso'),
     kpi('Aderenza media',avgAdh==null?'—':avgAdh+'%','sessioni svolte / previste',avgAdh==null?'':avgAdh>=85?'#22c55e':avgAdh>=70?'#f59e0b':'#ef4444'),
     kpi('Km ultimi 7 gg',Math.round(km7),'somma di tutti gli atleti'),
     kpi('Sessioni completate',sessDone,'dall\'inizio dei piani'),
@@ -1583,7 +1603,7 @@ function renderCoach(){
     <td>${Math.round(r.km7)}</td>
     <td>${r.daysSince==null?'—':r.daysSince+' gg fa'}</td>
     <td>${r.est&&r.nLog>3?T_(r.est):'—'}</td>
-    <td>${r.alerts.length?`<span style="color:#f59e0b">● ${r.alerts.join(' · ')}</span>`:'<span style="color:#22c55e">● ok</span>'}</td></tr>`).join('');
+    <td>${r.result?coachResultHtml(r,true)+' ':''}${r.alerts.length?`<span style="color:#f59e0b">● ${r.alerts.join(' · ')}</span>`:'<span style="color:#22c55e">● ok</span>'}</td></tr>`).join('');
   el('scr-coach').innerHTML=`
     <div class="coach-wrap">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
