@@ -845,6 +845,7 @@ svg.cv{width:100%;height:auto;display:block}
 .pt-l{font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:var(--txt3)}
 .pt-v{font-family:'DM Mono',monospace;font-size:1.15rem;font-weight:700}
 .pt-s{font-size:.64rem;color:var(--txt3)}
+.rdot{cursor:default;transition:r .15s}.rdot:hover{r:8}.rad polygon{transform-origin:190px 170px;animation:cpop .7s ease both}
 </style>
 </head>
 <body>
@@ -1452,6 +1453,30 @@ function coachGauges(R){
       ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div>${coachPerf(r)}</div>`;
   }).join('');
 }
+function coachScores(r){
+  const cl=x=>Math.max(0,Math.min(100,x));
+  const pace=t=>{ const q=r.perf[t]; if(!q.dp.length) return null; const dp=q.dp.reduce((a,x)=>a+x,0)/q.dp.length; return cl(100-Math.max(0,dp)*5); };
+  const kmr=t=>{ const q=r.perf[t]; return q.kp>0?cl(q.kl/q.kp*100):null; };
+  const vol=r.kmSchedPlan>0&&r.nLog?cl(r.kmSchedDone/r.kmSchedPlan*100):null;
+  const wk=Math.min(Math.max(r.wi,0),r.N-1), ten=r.vec.ten.length&&r.nLog?cl(r.vec.ten[wk]/45*100):null, rit=r.vec.sIdx.length&&r.nLog?cl(r.vec.sIdx[wk]):null;
+  const lu=(pace('lungo')==null&&kmr('lungo')==null)?null:((pace('lungo')??kmr('lungo'))*.5+(kmr('lungo')??pace('lungo'))*.5);
+  return [['Costanza',r.adh==null?null:cl(r.adh)],['Volume',vol],['Velocità',pace('rep')],['Soglia',pace('medio')],['Resistenza',lu],['Tenuta',ten],['Ritmo',rit]];
+}
+function coachRadar(R,pal){
+  const hid=window._coachHide||{}, vis=R.map((r,i)=>({r,i,sc:coachScores(r)})).filter(o=>!hid[o.r.pid]);
+  const n=7, cx=190, cy=170, Rr=118, ang=k=>-Math.PI/2+2*Math.PI*k/n, P=(k,v)=>[cx+Math.cos(ang(k))*Rr*v/100, cy+Math.sin(ang(k))*Rr*v/100];
+  const labs=['Costanza','Volume','Velocità','Soglia','Resistenza','Tenuta','Ritmo'];
+  const rings=[25,50,75,100].map(v=>`<polygon points="${labs.map((_,k)=>P(k,v).join(',')).join(' ')}" fill="none" stroke="var(--b1)"/>`).join('');
+  const axes=labs.map((l,k)=>{ const [x,y]=P(k,100), [lx,ly]=P(k,118), a=Math.cos(ang(k)); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--b1)"/><text x="${lx}" y="${ly+4}" text-anchor="${Math.abs(a)<.2?'middle':a>0?'start':'end'}" font-size="12" fill="var(--txt2)">${l}</text>`; }).join('');
+  const polys=vis.map(({r,i,sc})=>{ const c=pal[i%pal.length];
+    const pts=sc.map(([,v],k)=>P(k,v==null?0:v).join(',')).join(' ');
+    const dots=sc.map(([l,v],k)=>{ const [x,y]=P(k,v==null?0:v); const tip=`<b>${r.name}</b> · ${l}<br>${v==null?'dati insufficienti':Math.round(v)+'/100'}`.replace(/"/g,'&quot;'); return `<circle class="rdot" cx="${x}" cy="${y}" r="5" fill="${c}" data-tip="${tip}"/>`; }).join('');
+    return `<g class="cl rad" data-p="${r.pid}"><polygon points="${pts}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>${dots}</g>`; }).join('');
+  const best=vis.map(({r,sc})=>{ const ok=sc.filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]); return ok.length?`<div style="margin:.15rem 0"><b>${r.name}</b>: forte in <span style="color:#22c55e">${ok[0][0]}</span>${ok.length>1?`, da lavorare: <span style="color:#f59e0b">${ok[ok.length-1][0]}</span>`:''}</div>`:`<div style="margin:.15rem 0"><b>${r.name}</b>: dati insufficienti</div>`; }).join('');
+  return `<svg viewBox="0 0 380 340" class="cv" style="max-width:400px;margin:0 auto">${rings}${axes}${polys}</svg>
+    <div style="font-size:.78rem;color:var(--txt2);margin-top:.3rem">${best}</div>
+    <div style="font-size:.66rem;color:var(--txt3);margin-top:.3rem">0–100 per asse. Costanza = aderenza · Volume = km fatti/previsti · Velocità/Soglia = ritmo di ripetute/medi rispetto all'atteso (−5 punti per ogni secondo/km in più) · Resistenza = lungo (ritmo e km) · Tenuta e Ritmo = curve del modello (non validate).</div>`;
+}
 function renderCoach(){
   const R=coachRows(), pal=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
   const act=R.filter(r=>r.started&&!r.finished), withAdh=R.filter(r=>r.adh!=null&&r.started&&!r.finished);
@@ -1547,6 +1572,7 @@ function renderCoach(){
       <div class="coach-kpis">${kpis}</div>
       <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">clic per aprire</span></div>
       <div class="gauge-grid">${coachGauges(R)}</div>
+      <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Profilo delle qualità <span class="cc-h">passa sui punti · usa i nomi della legenda sotto per nascondere</span></div><div class="cleg-row">${legend}</div>${coachRadar(R,pal)}</div>
       <div class="coach-grid" style="margin-top:1rem">
         <div class="coach-card"><div class="cc-t">Stato degli atleti</div>${donut}</div>
         <div class="coach-card"><div class="cc-t">Aderenza per atleta <span class="cc-h">clic per aprire</span></div>${adhSvg}</div>
