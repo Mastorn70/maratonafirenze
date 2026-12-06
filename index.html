@@ -849,6 +849,7 @@ svg.cv{width:100%;height:auto;display:block}
 
 .coach-wrap,.coach-wrap>*,.coach-grid>*,.gauge-grid>*{min-width:0}
 @media(max-width:700px){
+  svg.pj text{font-size:15px}
   #scr-coach{padding:.8rem .6rem 3rem}
   .coach-wrap select{max-width:62vw}
   .coach-kpis{grid-template-columns:repeat(2,1fr);gap:.5rem}
@@ -860,6 +861,7 @@ svg.cv{width:100%;height:auto;display:block}
   .coach-tbl{font-size:.72rem}
   #cTip{max-width:200px}
   #cWk text{font-size:18px}
+  #cCombo text{font-size:17px}
   .cbar text{font-size:15px}
   svg.cv .cbar text:last-child{font-size:14px}
 }
@@ -1520,6 +1522,31 @@ function coachRadar(R,pal){
     <div style="font-size:.78rem;color:var(--txt2);margin-top:.3rem">${best}</div>
     <div style="font-size:.66rem;color:var(--txt3);margin-top:.3rem">0–100 per asse. Costanza = aderenza · Volume = km fatti/previsti · Velocità/Soglia = ritmo di ripetute/medi rispetto all'atteso (−5 punti per ogni secondo/km in più) · Resistenza = lungo (ritmo e km) · Tenuta e Ritmo = curve del modello (non validate).</div>`;
 }
+function coachSetCombo(v){ window._coachCombo=v; renderCoach(); }
+function coachCombo(R){
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const r=R.find(x=>x.pid===window._coachCombo)||R[0]; if(!r) return '';
+  const N=r.N, W=700,H=300,L=40,Rg=40,T=14,B=26, iw=W-L-Rg, ih=H-T-B, bw=iw/N;
+  const types=['easy','medio','rep','lungo','test'], CVc={easy:'#7fa893',medio:'#c0a672',lungo:'#b27d88',rep:'#9a92b8',test:'#6aa8a4'}, nm={easy:'Facile',medio:'Medio',rep:'Ripetute',lungo:'Lungo',test:'Test'};
+  const tot=k=>types.reduce((a,t)=>a+(r.vec.byType[t][k]||0),0);
+  const mxk=Math.max(10,...Array.from({length:N},(_,k)=>Math.max(tot(k),r.wkPlan[k]||0)))*1.1;
+  const Yk=v=>T+ih*(1-v/mxk), Yp=v=>T+ih*(1-Math.min(100,v)/100), cxk=k=>L+bw*k+bw/2;
+  let bars='';
+  for(let k=0;k<N;k++){ let y=T+ih; types.forEach(t=>{ const v=r.vec.byType[t][k]||0; if(v<=0) return; const h=ih*v/mxk; y-=h; bars+=`<rect class="grow" x="${L+bw*k+bw*.15}" y="${y}" width="${bw*.7}" height="${h}" fill="${CVc[t]}" opacity=".85" style="transform-origin:bottom;animation-delay:${k*25}ms"/>`; }); }
+  const pl=`<polyline points="${r.wkPlan.map((v,k)=>`${cxk(k)},${Yk(v)}`).join(' ')}" fill="none" stroke="var(--txt2)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  const ln=(arr,mx,c)=>`<polyline class="draw" pathLength="1" points="${arr.map((v,k)=>`${cxk(k)},${Yp(v/mx*100)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  const gl=[0,.25,.5,.75,1].map(t=>`<line x1="${L}" x2="${W-Rg}" y1="${T+ih*(1-t)}" y2="${T+ih*(1-t)}" stroke="var(--b1)"/><text x="${L-6}" y="${T+ih*(1-t)+4}" text-anchor="end" font-size="11" fill="var(--txt3)">${Math.round(mxk*t)}</text><text x="${W-Rg+6}" y="${T+ih*(1-t)+4}" font-size="11" fill="var(--txt3)">${Math.round(100*t)}</text>`).join('');
+  const xl=Array.from({length:N},(_,k)=>`<text x="${cxk(k)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--txt3)">${k+1}</text>`).join('');
+  const cols=Array.from({length:N},(_,k)=>{ const tip=`<b>Settimana ${k+1}</b><br>Km fatti: <b>${Math.round(tot(k))}</b> · piano ${Math.round(r.wkPlan[k]||0)}<br>`+types.filter(t=>(r.vec.byType[t][k]||0)>0).map(t=>`<span style="color:${CVc[t]}">●</span> ${nm[t]} ${Math.round(r.vec.byType[t][k])} km`).join('<br>')+`<br><span style="color:#6f9bd1">●</span> Tenuta ${Math.round(Math.min(100,(r.vec.ten[k]||0)/45*100))}/100<br><span style="color:#f59e0b">●</span> Ritmo ${Math.round(r.vec.sIdx[k]||0)}/100`;
+    return `<rect class="ccol" x="${L+bw*k}" y="${T}" width="${bw}" height="${ih}" data-tip="${esc(tip)}"/>`; }).join('');
+  const opts=R.map(x=>`<option value="${x.pid}"${x.pid===r.pid?' selected':''}>${x.name}</option>`).join('');
+  const leg=types.filter(t=>r.vec.byType[t].some(v=>v>0)).map(t=>`<span class="cleg" style="cursor:default"><span style="background:${CVc[t]}"></span>${nm[t]}</span>`).join('')
+    +`<span class="cleg" style="cursor:default"><span style="background:var(--txt2);height:2px;border-radius:0"></span>Piano km</span><span class="cleg" style="cursor:default"><span style="background:#6f9bd1;height:3px;border-radius:0"></span>Tenuta</span><span class="cleg" style="cursor:default"><span style="background:#f59e0b;height:3px;border-radius:0"></span>Ritmo</span>`;
+  return `<div class="coach-card" style="margin-top:1rem"><div class="cc-t" style="display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;align-items:center"><span>Grafico combinato <span class="cc-h">barre = km reali per tipo (asse sinistro) · linee = curve di tenuta e ritmo (asse destro, 0–100)</span></span>
+    <select class="text-input" style="width:auto;padding:.25rem .6rem;font-size:.8rem" onchange="coachSetCombo(this.value)">${opts}</select></div>
+    <div class="cleg-row">${leg}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="cv" id="cCombo">${gl}${xl}${bars}${pl}${cols}${ln(r.vec.ten,45,'#6f9bd1')}${ln(r.vec.sIdx,100,'#f59e0b')}</svg></div>`;
+}
 function renderCoach(){
   const R=coachRows(), pal=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
   const act=R.filter(r=>r.started&&!r.finished), withAdh=R.filter(r=>r.adh!=null&&r.started&&!r.finished);
@@ -1540,6 +1567,20 @@ function renderCoach(){
   const hid=(window._coachHide=window._coachHide||{});
   const col=i=>pal[i%pal.length];
   const tipA=r=>esc(`<b>${r.name}</b> · ${r.label}<br>Aderenza: <b>${r.adh==null?'—':r.adh+'%'}</b> (${r.done}/${r.sched} sessioni)<br>Settimana ${r.started?(r.wi+1)+'/'+r.N:'—'} · km 7 gg: ${Math.round(r.km7)}`);
+  // avvicinamento al target: velocità (ritmo su ripetute/medi, altrimenti curva del ritmo) + km (volume e tenuta)
+  const avg=a=>{ const v=a.filter(x=>x!=null); return v.length?v.reduce((x,y)=>x+y,0)/v.length:null; };
+  const tg=R.map(r=>{ const sc=Object.fromEntries(coachScores(r)); const sp=avg([sc.Velocità,sc.Soglia])??sc.Ritmo, km=avg([sc.Volume,sc.Tenuta]);
+    const tot=(sp==null&&km==null)?null:avg([sp,km]); return {r,sp,km,tot}; }).sort((a,b)=>(b.tot??-1)-(a.tot??-1));
+  const th=26, tw=420, trow=th+12;
+  const tgtSvg=`<svg viewBox="0 0 ${tw+170} ${tg.length*trow+8}" class="cv pj">`
+    +tg.map((o,i)=>{ const y=i*trow+6, r=o.r;
+      if(o.tot==null) return `<text x="0" y="${y+th/2+4}" font-size="13" font-weight="600" fill="var(--txt)">${r.name.slice(0,12)}</text><text x="112" y="${y+th/2+4}" font-size="11" fill="var(--txt3)">dati insufficienti</text>`;
+      const v=Math.round(o.tot), c=v>=85?'#22c55e':v>=65?'#f59e0b':'#ef4444';
+      const tip=esc(`<b>${r.name}</b> · ${v}% del target<br>Velocità ${o.sp==null?'—':Math.round(o.sp)}% · Km e tenuta ${o.km==null?'—':Math.round(o.km)}%`);
+      return `<g class="cbar" data-open="${r.pid}" data-tip="${tip}"><text x="0" y="${y+th/2+4}" font-size="13" font-weight="600" fill="var(--txt)">${r.name.slice(0,12)}</text>
+        <rect x="110" y="${y}" width="${tw}" height="${th}" rx="4" fill="var(--b1)" opacity=".5"/>
+        <rect class="grow" x="110" y="${y}" width="${tw*Math.min(100,v)/100}" height="${th}" rx="4" fill="${c}" style="animation-delay:${i*70}ms"/>
+        <text x="${110+tw+8}" y="${y+th/2+5}" font-size="14" font-weight="700" fill="${c}">${v}%</text></g>`; }).join('')+`</svg>`;
   // 1) aderenza: barre animate, tooltip e clic per aprire l'atleta
   const bw=420, rh=28;
   const adhSvg=`<svg viewBox="0 0 ${bw+150} ${R.length*rh+10}" class="cv">${R.map((r,i)=>{
@@ -1613,7 +1654,7 @@ function renderCoach(){
           <select class="text-input" style="width:auto;padding:.3rem .6rem;font-size:.8rem" onchange="coachSetRace(this.value)">
             <option value="">Piano in corso (automatico)</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
-      <div class="coach-kpis">${kpis}</div>
+      <div class="coach-card"><div class="cc-t">Avvicinamento al target <span class="cc-h">% del target raggiunto · media di velocità e km/tenuta · clic per aprire</span></div>${tgtSvg}</div>
       <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">clic per aprire</span></div>
       <div class="gauge-grid">${coachGauges(R)}</div>
       <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Profilo delle qualità <span class="cc-h">passa sui punti · usa i nomi della legenda sotto per nascondere</span></div><div class="cleg-row">${legend}</div>${coachRadar(R,pal)}</div>
