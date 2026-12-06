@@ -830,6 +830,15 @@ svg.cv{width:100%;height:auto;display:block}
 .cc-h{font-weight:400;color:var(--txt3);font-size:.68rem;margin-left:.4rem}
 #cTip{position:fixed;display:none;z-index:10000;pointer-events:none;background:var(--surf);color:var(--txt);border:1px solid var(--b2);border-radius:6px;padding:.5rem .7rem;font-size:.74rem;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:260px}
 @media (prefers-reduced-motion:reduce){.grow,.draw,.dn{animation:none}.draw{stroke-dashoffset:0}}
+
+.gauge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:.8rem}
+.gcard:hover{border-color:var(--b2)}
+.gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;margin-top:.4rem}
+.gauge{text-align:center}.gauge svg{width:100%;height:auto}
+.g-l{font-size:.64rem;text-transform:uppercase;letter-spacing:.12em;color:var(--txt3);margin-top:-.2rem}
+.needle{transform-origin:64px 62px;transform:rotate(var(--r));animation:cneedle 1s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes cneedle{from{transform:rotate(-90deg)}to{transform:rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.needle{animation:none}}
 </style>
 </head>
 <body>
@@ -1327,11 +1336,11 @@ function coachMetrics(pid){
     zones=calcZones(p.goalMin||210); applySessionEdits();
     const N=plan.length, todayIdx=Math.floor((Date.now()-START.getTime())/864e5), lg=p.log||{};
     const wkPlan=new Array(N).fill(0), wkDone=new Array(N).fill(0);
-    let sched=0, done=0, kmPlanTot=0, kmDoneTot=0, km7=0, lastDate=null;
+    let sched=0, done=0, kmPlanTot=0, kmDoneTot=0, km7=0, lastDate=null, kmSchedPlan=0, kmSchedDone=0;
     plan.forEach((w,wi)=>w.sessions.forEach(x=>{
       if(x.type==='rest'||x.type==='race'||!(x.km>0)) return;
       wkPlan[wi]+=x.km; kmPlanTot+=x.km;
-      if(wi*7+x.day<=todayIdx-1){ sched++; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed) done++; }
+      if(wi*7+x.day<=todayIdx-1){ sched++; kmSchedPlan+=x.km; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=num(l.km)||0; } }
     }));
     const now=Date.now();
     Object.entries(lg).forEach(([k,l])=>{
@@ -1357,7 +1366,7 @@ function coachMetrics(pid){
     }
     if(issues) alerts.push(issues+' log da controllare');
     if(est&&est>goalSec*1.03&&Object.keys(lg).length>3) alerts.push('stima oltre obiettivo');
-    return {pid,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,wkPlan,wkDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
+    return {pid,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
   } finally { activePid=sv.a; plan=sv.pl; zones=sv.z; START=sv.S; PLAN_KIND=sv.K; PLAN_N=sv.N; PLAN_RACE=sv.R; }
 }
 function coachRows(){
@@ -1380,6 +1389,31 @@ function openCoach(fromPlan){
 }
 function closeCoach(){ el('scr-coach').classList.add('hidden'); if(window._coachFromPlan&&store[activePid]){ show('scr-plan'); } else renderProfiles(); }
 function coachOpenAthlete(pid){ el('scr-coach').classList.add('hidden'); window._coachFromPlan=false; selectProfile(pid); }
+function coachGauge(v,min,max,z1,z2,txt,label,sub){
+  // tachimetro a semicerchio: zone rosso/giallo/verde, lancetta animata
+  const R=52,cx=64,cy=62, t=x=>Math.max(0,Math.min(1,(x-min)/(max-min)));
+  const pt=(f,r)=>{ const a=Math.PI*(1-f); return [cx+Math.cos(a)*r, cy-Math.sin(a)*r]; };
+  const arc=(f0,f1,c)=>{ const [x0,y0]=pt(f0,R),[x1,y1]=pt(f1,R); return `<path d="M${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1}" fill="none" stroke="${c}" stroke-width="9" opacity=".9"/>`; };
+  const a=t(z1), b=t(z2), f=v==null?0:t(v), deg=-90+180*f;
+  const col=v==null?'#667':v>=z2?'#22c55e':v>=z1?'#f59e0b':'#ef4444';
+  const ticks=[0,.25,.5,.75,1].map(k=>{ const [x0,y0]=pt(k,R+7),[x1,y1]=pt(k,R+3); return `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="var(--txt3)" stroke-width="1"/>`; }).join('');
+  return `<div class="gauge" data-tip="${String(label+': '+(txt||'—')+(sub?'<br>'+sub:'')).replace(/"/g,'&quot;')}"><svg viewBox="0 0 128 84">
+    ${arc(0,a,'#ef4444')}${arc(a,b,'#f59e0b')}${arc(b,1,'#22c55e')}${ticks}
+    <g class="needle" style="--r:${deg}deg"><polygon points="${cx-3},${cy} ${cx+3},${cy} ${cx},${cy-R+6}" fill="${col}"/></g>
+    <circle cx="${cx}" cy="${cy}" r="5" fill="var(--surf)" stroke="${col}" stroke-width="2"/>
+    <text x="${cx}" y="${cy+17}" text-anchor="middle" font-size="14" font-weight="700" font-family="DM Mono,monospace" fill="${col}">${txt||'—'}</text></svg>
+    <div class="g-l">${label}</div></div>`;
+}
+function coachGauges(R){
+  return R.map(r=>{
+    const vol=r.kmSchedPlan>0&&r.nLog?Math.min(130,Math.round(r.kmSchedDone/r.kmSchedPlan*100)):null;
+    const rd=(r.est&&r.nLog>3)?Math.round(r.goalSec/r.est*100):null;
+    return `<div class="coach-card gcard" data-open="${r.pid}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.name}</b><span style="font-size:.7rem;color:var(--txt3)">${r.label} · ${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</span></div>
+      <div class="gauges">${coachGauge(r.adh,0,100,70,85,r.adh==null?'—':r.adh+'%','Aderenza','sessioni svolte / previste')}
+      ${coachGauge(vol,0,130,70,90,vol==null?'—':vol+'%','Volume','km fatti / km previsti finora')}
+      ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div></div>`;
+  }).join('');
+}
 function renderCoach(){
   const R=coachRows(), pal=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
   const act=R.filter(r=>r.started&&!r.finished), withAdh=R.filter(r=>r.adh!=null&&r.started&&!r.finished);
@@ -1473,7 +1507,9 @@ function renderCoach(){
             <option value="">Piano in corso (automatico)</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
       <div class="coach-kpis">${kpis}</div>
-      <div class="coach-grid">
+      <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">clic per aprire</span></div>
+      <div class="gauge-grid">${coachGauges(R)}</div>
+      <div class="coach-grid" style="margin-top:1rem">
         <div class="coach-card"><div class="cc-t">Stato degli atleti</div>${donut}</div>
         <div class="coach-card"><div class="cc-t">Aderenza per atleta <span class="cc-h">clic per aprire</span></div>${adhSvg}</div>
       </div>
