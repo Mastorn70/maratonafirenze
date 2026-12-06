@@ -1404,7 +1404,7 @@ function coachMetrics(pid){
     let result=null;
     if(finished){
       let raceSec=null;
-      plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='race') return; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ const ps=parsePaceToSec(l.pace); if(ps) raceSec=Math.round(ps*42.195); } }));
+      plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='race') return; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ const tt=parseAnyTime(l.time), ps=parsePaceToSec(l.pace); if(tt>0&&num(l.km)>=40) raceSec=Math.round(tt); else if(ps) raceSec=Math.round(ps*42.195); } }));
       if(raceSec==null){ const fs=florenceStats(p).raceSec; if(fs) raceSec=fs; }
       if(raceSec==null) result={status:'nd'};
       else { const d=raceSec-goalSec; result={sec:raceSec,delta:d,status:d<=0?'hit':d<=goalSec*0.01?'near':'miss'}; }
@@ -4016,9 +4016,11 @@ function openLog(key,wi,day){
         <div><label class="field-label">Data</label>
           <input class="text-input" type="date" id="mDate" value="${existing?.date||slotDate(wi,day)}"></div>
         <div><label class="field-label">Km percorsi</label>
-          <input class="text-input" type="text" inputmode="decimal" id="mKm" value="${existing?.km||''}" placeholder="${session.km||''}"></div>
+          <input class="text-input" type="text" inputmode="decimal" id="mKm" value="${existing?.km||''}" placeholder="${session.km||''}" oninput="logSync('km')"></div>
+        <div><label class="field-label">Tempo finale (h:mm:ss)</label>
+          <input class="text-input" type="text" inputmode="numeric" id="mTime" value="${existing?.time||(existing?.pace&&num(existing?.km)>0?fmtHMS(Math.round(parsePaceToSec(existing.pace)*num(existing.km))):'')}" placeholder="${session.type==='race'?'3:30:00':'55:00'}" oninput="logSync('time')"></div>
         <div><label class="field-label">Ritmo medio (mm:ss)</label>
-          <input class="text-input" type="text" id="mPace" value="${existing?.pace||''}" placeholder="5:10"></div>
+          <input class="text-input" type="text" id="mPace" value="${existing?.pace||''}" placeholder="5:10" oninput="logSync('pace')"></div>
         <div><label class="field-label">FC media (bpm)</label>
           <input class="text-input" type="number" id="mHr" value="${existing?.hr||''}" placeholder="148"></div>
       </div>
@@ -4044,11 +4046,28 @@ function openLog(key,wi,day){
       <button class="modal-btn save" onclick="saveLog('${key}',${wi},${day})">Salva</button>
     </div>`;
 
-  window._modalKey=key; window._modalWi=wi; window._modalDay=day;
+  window._modalKey=key; window._modalWi=wi; window._modalDay=day; window._logSrc=null;
   window._currentFeel=feel;
   el('modal').classList.remove('hidden');
 }
 
+// Tempo finale ⇄ ritmo medio: se inserisci il tempo, il ritmo si calcola dai km; se inserisci il ritmo, si calcola il tempo
+function parseAnyTime(v){
+  v=String(v||'').trim(); if(!v) return null;
+  const p=v.split(':').map(x=>parseFloat(x.replace(',','.'))); if(p.some(x=>isNaN(x))) return null;
+  if(p.length===3) return p[0]*3600+p[1]*60+p[2];
+  if(p.length===2) return p[0]*60+p[1];      // mm:ss
+  return null;
+}
+function logSync(src){
+  if(src==='time'||src==='pace') window._logSrc=src;
+  const kmEl=el('mKm'), tEl=el('mTime'), pEl=el('mPace'); if(!kmEl||!tEl||!pEl) return;
+  let km=num(kmEl.value); if(!(km>0)) km=num(kmEl.placeholder);
+  if(!(km>0)) return;
+  const use=window._logSrc||(tEl.value?'time':'pace');
+  if(use==='time'){ const t=parseAnyTime(tEl.value); if(t>0) pEl.value=fmtPace(Math.round(t/km)); else if(!tEl.value.trim()) pEl.value=''; }
+  else { const ps=parsePaceToSec(pEl.value); if(ps>0) tEl.value=fmtHMS(Math.round(ps*km)); else if(!pEl.value.trim()) tEl.value=''; }
+}
 function toggleCompleted(checked){
   el('mCompletedFields').classList.toggle('hidden',!checked);
   el('mSkipField').classList.toggle('hidden',checked);
@@ -4092,6 +4111,7 @@ function saveLog(key,wi,day){
     date:dateVal,
     km:(()=>{const n=num(el('mKm')?.value);return isNaN(n)?'':String(Math.round(n*100)/100);})(),
     pace:el('mPace')?.value||'',
+    time:(()=>{const t=parseAnyTime(el('mTime')?.value);return t>0?fmtHMS(Math.round(t)):'';})(),
     hr:el('mHr')?.value||'',
     feel:window._currentFeel||3,
     note:el('mNote')?.value||'',
