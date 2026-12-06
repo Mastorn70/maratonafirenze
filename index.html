@@ -1374,22 +1374,29 @@ function coachMetrics(pid){
     const N=plan.length, todayIdx=Math.floor((Date.now()-START.getTime())/864e5), lg=p.log||{};
     const wkPlan=new Array(N).fill(0), wkDone=new Array(N).fill(0);
     let sched=0, done=0, kmPlanTot=0, kmDoneTot=0, km7=0, lastDate=null, kmSchedPlan=0, kmSchedDone=0;
+    // cross training: conta come volume in km equivalenti (0,1 km per minuto, ≈ 60% di un'uscita di corsa)
+    const CROSS_KMMIN=0.1, crossDur={};
+    const kmL=(k,l)=>{ if(/_\d+$/.test(k)&&!l.activity) return num(l.km)||0; const b=crossDur[k]; return logKmEq(l,b!=null?{type:'cross',dur:b}:null); };
+    plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type==='cross') crossDur['w'+wi+'_d'+x.day]=x.dur||50; }));
     plan.forEach((w,wi)=>w.sessions.forEach(x=>{
+      if(x.type==='cross'){ const eq=(x.dur||50)*CROSS_KMMIN; wkPlan[wi]+=eq; kmPlanTot+=eq;
+        if(wi*7+x.day<=todayIdx-1){ sched++; kmSchedPlan+=eq; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=kmL('w'+wi+'_d'+x.day,l); } }
+        return; }
       if(x.type==='rest'||x.type==='race'||!(x.km>0)) return;
       wkPlan[wi]+=x.km; kmPlanTot+=x.km;
       if(wi*7+x.day<=todayIdx-1){ sched++; kmSchedPlan+=x.km; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=num(l.km)||0; } }
     }));
     // km fuori dal piano: sessioni extra e log in giorni senza sessione prevista (fino a oggi)
     const plannedKeys=new Set(); let kmOff=0;
-    plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='rest'&&x.km>0) plannedKeys.add('w'+wi+'_d'+x.day); }));
+    plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='rest'&&(x.km>0||x.type==='cross')) plannedKeys.add('w'+wi+'_d'+x.day); }));
     Object.entries(lg).forEach(([k,l])=>{
       const m=/^w(\d+)_d(\d+)(_\d+)?$/.exec(k); if(!m||!l||!l.completed) return;
-      if(m[3]||!plannedKeys.has('w'+m[1]+'_d'+m[2])){ const d=(+m[1])*7+(+m[2]); if(d<=todayIdx) kmOff+=num(l.km)||0; }
+      if(m[3]||!plannedKeys.has('w'+m[1]+'_d'+m[2])){ const d=(+m[1])*7+(+m[2]); if(d<=todayIdx) kmOff+=kmL(k,l); }
     });
     const now=Date.now();
     Object.entries(lg).forEach(([k,l])=>{
       const m=/^w(\d+)_d(\d+)/.exec(k); if(!m||!l||!l.completed) return;
-      const wi=+m[1], km=num(l.km)||0; if(wi<N) wkDone[wi]+=km; kmDoneTot+=km;
+      const wi=+m[1], km=kmL(k,l); if(wi<N) wkDone[wi]+=km; kmDoneTot+=km;
       const d=l.date?new Date(l.date+'T12:00:00'):new Date(START.getTime()+(wi*7+ +m[2])*864e5);
       if(!lastDate||d>lastDate) lastDate=d;
       if(now-d.getTime()<=7*864e5&&now>=d.getTime()) km7+=km;
@@ -1505,7 +1512,7 @@ function coachGauges(R){
     const rd=(r.est&&r.nLog>=1)?Math.round(r.goalSec/r.est*100):null;
     return `<div class="coach-card gcard" data-open="${r.pid}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.name}</b><span style="font-size:.7rem;color:var(--txt3)">${r.label} · ${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</span></div>${r.result?`<div style="margin:.35rem 0 .1rem">${coachResultHtml(r,true)}</div>`:''}
       <div class="gauges">${coachGauge(r.adh,0,100,70,85,r.adh==null?'—':r.adh+'%','Aderenza','sessioni svolte / previste')}
-      ${coachGauge(vol,0,130,70,90,vol==null?'—':vol+'%','Volume',`km fatti / km previsti finora (${Math.round(r.kmSchedDone+r.kmOff)} su ${Math.round(r.kmSchedPlan)}${r.kmOff>0?', di cui '+Math.round(r.kmOff)+' fuori piano':''})`)}
+      ${coachGauge(vol,0,130,70,90,vol==null?'—':vol+'%','Volume',`km fatti / km previsti finora, cross incluso (0,1 km/min) (${Math.round(r.kmSchedDone+r.kmOff)} su ${Math.round(r.kmSchedPlan)}${r.kmOff>0?', di cui '+Math.round(r.kmOff)+' fuori piano':''})`)}
       ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div>${coachPerf(r)}</div>`;
   }).join('');
 }
@@ -1697,6 +1704,15 @@ function coachHl(pid){ document.querySelectorAll('#scr-coach .cl').forEach(g=>{ 
   });
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('#scr-coach [data-open]'); if(t){ const d=document.getElementById('cTip'); if(d) d.style.display='none'; coachOpenAthlete(t.getAttribute('data-open')); } });
 })();
+// Scala di equivalenza per le attività diverse dalla corsa: km di corsa equivalenti per minuto (la corsa vale 1:1 sui km inseriti)
+const ACT_SCALE={corsa:{l:'Corsa',kpm:null},bici:{l:'Bici',kpm:0.10},ellittica:{l:'Ellittica',kpm:0.13},nuoto:{l:'Nuoto',kpm:0.12},camminata:{l:'Camminata',kpm:0.08},forza:{l:'Forza / palestra',kpm:0.05},altro:{l:'Altro cross',kpm:0.10}};
+function logKmEq(l,sess){
+  if(!l) return 0;
+  const act=l.activity||((sess&&sess.type==='cross')?'altro':'corsa'), sc=ACT_SCALE[act]||ACT_SCALE.altro;
+  if(!sc.kpm) return num(l.km)||0;                       // corsa: 1 a 1
+  const t=parseAnyTime(l.time), mins=t>0?t/60:((sess&&sess.dur)||0);
+  return mins*sc.kpm;
+}
 function renderProfiles(){
   hide('scr-wizard'); hide('scr-plan'); hide('scr-coach');
   const scr=el('scr-profiles');
@@ -2666,7 +2682,7 @@ function curveSeries(mode){
   // log in più (sessioni extra o su giorni di riposo): impulso da corsa facile sui km fatti
   if(mode==='real') Object.entries(lg).forEach(([k,l])=>{
     const m=/^w(\d+)_d(\d+)(_\d+)?$/.exec(k); if(!m||!l||!l.completed) return;
-    const wi=+m[1], d=wi*7+(+m[2]), km=num(l.km); if(!(km>0)||d>=days||d>todayIdx) return;
+    const wi=+m[1], d=wi*7+(+m[2]), ss=(plan[wi]&&plan[wi].sessions.find(q=>q.day===+m[2]))||null, km=(m[3]&&!l.activity)?num(l.km):logKmEq(l,ss); if(!(km>0)||d>=days||d>todayIdx) return;
     if(m[3]||!planned.has('w'+wi+'_d'+m[2])){ const z=easyZ(km); imp[d].e+=z.e; imp[d].v+=z.v; imp[d].f+=z.f; imp[d].list.push({s:{type:'easy',km,day:+m[2],extra:true},wi,im:{...z,src:'log',k:1}}); }
   });
   // forma di partenza assunta (Roma: subito dopo una maratona)
@@ -4068,6 +4084,9 @@ function openLog(key,wi,day){
       <div class="form-grid" style="margin-bottom:.75rem">
         <div><label class="field-label">Data</label>
           <input class="text-input" type="date" id="mDate" value="${existing?.date||slotDate(wi,day)}"></div>
+        <div style="grid-column:1/-1;font-size:.7rem;color:var(--txt3);margin-bottom:-.3rem">Corsa: contano i km inseriti (1:1). Altre attività: contano tempo × scala in km di corsa equivalenti (bici 0,10 · ellittica 0,13 · nuoto 0,12 · camminata 0,08 · forza 0,05 · altro 0,10 km/min).</div>
+        <div><label class="field-label">Attività</label>
+          <select class="text-input" id="mAct" onchange="logSync('km')">${Object.entries(ACT_SCALE).map(([k,v])=>`<option value="${k}"${((existing?.activity)||(session.type==='cross'?'altro':'corsa'))===k?' selected':''}>${v.l}${v.kpm?' · '+v.kpm+' km/min':' · km 1:1'}</option>`).join('')}</select></div>
         <div><label class="field-label">Km percorsi</label>
           <input class="text-input" type="text" inputmode="decimal" id="mKm" value="${existing?.km||''}" placeholder="${session.km||''}" oninput="logSync('km')"></div>
         <div><label class="field-label">Tempo finale (h:mm:ss)</label>
@@ -4165,6 +4184,7 @@ function saveLog(key,wi,day){
     km:(()=>{const n=num(el('mKm')?.value);return isNaN(n)?'':String(Math.round(n*100)/100);})(),
     pace:el('mPace')?.value||'',
     time:(()=>{const t=parseAnyTime(el('mTime')?.value);return t>0?fmtHMS(Math.round(t)):'';})(),
+    activity:(el('mAct')&&el('mAct').value)||'',
     hr:el('mHr')?.value||'',
     feel:window._currentFeel||3,
     note:el('mNote')?.value||'',
