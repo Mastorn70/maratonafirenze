@@ -1479,6 +1479,7 @@ function coachPerf(r){
       <div class="pt-v" style="color:${col}">${dp==null?'—':(dp>0?'+':'−')+Math.abs(Math.round(dp))+'"'}</div>
       <div class="pt-s">${q.n}/${q.sch} sess. · km ${kmR==null?'—':kmR+'%'}</div></div>`;
   }).join('');
+  if(r.nLog<3) return `<div class="ptiles">${tiles}</div><div class="pt-s" style="padding:.6rem 0">Nessun commento: servono almeno 3 log per mostrare vettori e curve.</div>`;
   // mini grafico vettori: km settimanali per tipo (barre impilate) + curve tenuta e ritmo
   const N=r.N, W=300,H=70, mxk=Math.max(10,...Array.from({length:N},(_,k)=>Object.values(r.vec.byType).reduce((a,v)=>a+(v[k]||0),0)));
   const bw=(W-6)/N, CVc={easy:'#7fa893',medio:'#c0a672',lungo:'#b27d88',rep:'#9a92b8',test:'#6aa8a4'};
@@ -1499,6 +1500,7 @@ function coachGauges(R){
   }).join('');
 }
 function coachScores(r){
+  if(r.nLog<3) return ['Costanza','Volume','Velocità','Soglia','Resistenza','Tenuta','Ritmo'].map(l=>[l,null]);
   const cl=x=>Math.max(0,Math.min(100,x));
   const pace=t=>{ const q=r.perf[t]; if(!q.dp.length) return null; const dp=q.dp.reduce((a,x)=>a+x,0)/q.dp.length; return cl(100-Math.max(0,dp)*5); };
   const kmr=t=>{ const q=r.perf[t]; return q.kp>0?cl(q.kl/q.kp*100):null; };
@@ -1508,16 +1510,16 @@ function coachScores(r){
   return [['Costanza',r.adh==null?null:cl(r.adh)],['Volume',vol],['Velocità',pace('rep')],['Soglia',pace('medio')],['Resistenza',lu],['Tenuta',ten],['Ritmo',rit]];
 }
 function coachRadar(R,pal){
-  const hid=window._coachHide||{}, vis=R.map((r,i)=>({r,i,sc:coachScores(r)})).filter(o=>!hid[o.r.pid]);
+  const hid=window._coachHide||{}, vis=R.map((r,i)=>({r,i,sc:coachScores(r)})).filter(o=>!hid[o.r.pid]), drawn=vis.filter(o=>o.sc.some(x=>x[1]!=null));
   const n=7, cx=190, cy=170, Rr=118, ang=k=>-Math.PI/2+2*Math.PI*k/n, P=(k,v)=>[cx+Math.cos(ang(k))*Rr*v/100, cy+Math.sin(ang(k))*Rr*v/100];
   const labs=['Costanza','Volume','Velocità','Soglia','Resistenza','Tenuta','Ritmo'];
   const rings=[25,50,75,100].map(v=>`<polygon points="${labs.map((_,k)=>P(k,v).join(',')).join(' ')}" fill="none" stroke="var(--b1)"/>`).join('');
   const axes=labs.map((l,k)=>{ const [x,y]=P(k,100), [lx,ly]=P(k,118), a=Math.cos(ang(k)); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--b1)"/><text x="${lx}" y="${ly+4}" text-anchor="${Math.abs(a)<.2?'middle':a>0?'start':'end'}" font-size="12" fill="var(--txt2)">${l}</text>`; }).join('');
-  const polys=vis.map(({r,i,sc})=>{ const c=pal[i%pal.length];
+  const polys=drawn.map(({r,i,sc})=>{ const c=pal[i%pal.length];
     const pts=sc.map(([,v],k)=>P(k,v==null?0:v).join(',')).join(' ');
     const dots=sc.map(([l,v],k)=>{ const [x,y]=P(k,v==null?0:v); const tip=`<b>${r.name}</b> · ${l}<br>${v==null?'dati insufficienti':Math.round(v)+'/100'}`.replace(/"/g,'&quot;'); return `<circle class="rdot" cx="${x}" cy="${y}" r="5" fill="${c}" data-tip="${tip}"/>`; }).join('');
     return `<g class="cl rad" data-p="${r.pid}"><polygon points="${pts}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>${dots}</g>`; }).join('');
-  const best=vis.map(({r,sc})=>{ const ok=sc.filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]); return ok.length?`<div style="margin:.15rem 0"><b>${r.name}</b>: forte in <span style="color:#22c55e">${ok[0][0]}</span>${ok.length>1?`, da lavorare: <span style="color:#f59e0b">${ok[ok.length-1][0]}</span>`:''}</div>`:`<div style="margin:.15rem 0"><b>${r.name}</b>: dati insufficienti</div>`; }).join('');
+  const best=vis.map(({r,sc})=>{ const ok=sc.filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]); return ok.length>=3?`<div style="margin:.15rem 0"><b>${r.name}</b>: forte in <span style="color:#22c55e">${ok[0][0]}</span>${ok.length>1?`, da lavorare: <span style="color:#f59e0b">${ok[ok.length-1][0]}</span>`:''}</div>`:`<div style="margin:.15rem 0;color:var(--txt3)"><b>${r.name}</b>: dati insufficienti (servono almeno 3 log)</div>`; }).join('');
   return `<svg viewBox="0 0 380 340" class="cv" style="max-width:400px;margin:0 auto">${rings}${axes}${polys}</svg>
     <div style="font-size:.78rem;color:var(--txt2);margin-top:.3rem">${best}</div>
     <div style="font-size:.66rem;color:var(--txt3);margin-top:.3rem">0–100 per asse. Costanza = aderenza · Volume = km fatti/previsti · Velocità/Soglia = ritmo di ripetute/medi rispetto all'atteso (−5 punti per ogni secondo/km in più) · Resistenza = lungo (ritmo e km) · Tenuta e Ritmo = curve del modello (non validate).</div>`;
@@ -1596,6 +1598,7 @@ function renderCoach(){
   const xl=Array.from({length:Nmax},(_,i)=>`<text x="${X(i)}" y="${H-6}" fill="var(--txt3)" font-size="9" text-anchor="middle">${i+1}</text>`).join('');
   const lines=vis.map(({r,i})=>{ const c=col(i), last=Math.min(r.wi,r.N-1);
     const pts=r.wkDone.map((v,k)=>k<=last?`${X(k)},${Y(v)}`:null).filter(Boolean).join(' ');
+    if(!r.nLog) return `<g class="cl" data-p="${r.pid}"><polyline points="${r.wkPlan.map((v,k)=>`${X(k)},${Y(v)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/></g>`;
     return `<g class="cl" data-p="${r.pid}"><polyline points="${r.wkPlan.map((v,k)=>`${X(k)},${Y(v)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>
       <polyline class="draw" pathLength="1" points="${pts}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>`
       +r.wkDone.map((v,k)=>k<=last?`<circle cx="${X(k)}" cy="${Y(v)}" r="3" fill="${c}"/>`:'').join('')+`</g>`; }).join('');
@@ -1628,8 +1631,8 @@ function renderCoach(){
   // 5) bolle: aderenza (x) vs km ultimi 7 giorni (y), raggio = settimana del piano
   const bx0=40,bW=440,bH=250,bB=26,by0=10, bmx=Math.max(20,...R.map(r=>r.km7))*1.1;
   const BX=v=>bx0+(bW-bx0-12)*v/100, BY=v=>by0+(bH-by0-bB)*(1-v/bmx);
-  const bub=R.map((r,i)=>`<circle class="bub" cx="${BX(r.adh==null?0:r.adh)}" cy="${BY(r.km7)}" r="${6+((r.started?r.wi+1:0)/Math.max(1,r.N))*14}" fill="${col(i)}" fill-opacity=".72" stroke="${col(i)}" data-tip="${tipA(r)}" data-open="${r.pid}"/>`
-    +`<text x="${BX(r.adh==null?0:r.adh)}" y="${BY(r.km7)-12-((r.started?r.wi+1:0)/Math.max(1,r.N))*14}" text-anchor="middle" font-size="11" fill="var(--txt2)" pointer-events="none">${r.name.slice(0,10)}</text>`).join('');
+  const bub=R.map((r,i)=>r.nLog?`<circle class="bub" cx="${BX(r.adh==null?0:r.adh)}" cy="${BY(r.km7)}" r="${6+((r.started?r.wi+1:0)/Math.max(1,r.N))*14}" fill="${col(i)}" fill-opacity=".72" stroke="${col(i)}" data-tip="${tipA(r)}" data-open="${r.pid}"/>`
+    +`<text x="${BX(r.adh==null?0:r.adh)}" y="${BY(r.km7)-12-((r.started?r.wi+1:0)/Math.max(1,r.N))*14}" text-anchor="middle" font-size="11" fill="var(--txt2)" pointer-events="none">${r.name.slice(0,10)}</text>`:'').join('');
   const bGrid=[0,25,50,75,100].map(v=>`<line x1="${BX(v)}" x2="${BX(v)}" y1="${by0}" y2="${bH-bB}" stroke="var(--b1)"/><text x="${BX(v)}" y="${bH-8}" text-anchor="middle" font-size="10" fill="var(--txt3)">${v}%</text>`).join('')
     +[0,.5,1].map(t=>`<line x1="${bx0}" x2="${bW}" y1="${BY(bmx*t)}" y2="${BY(bmx*t)}" stroke="var(--b1)"/><text x="0" y="${BY(bmx*t)+4}" font-size="10" fill="var(--txt3)">${Math.round(bmx*t)}</text>`).join('')
     +`<rect x="${BX(0)}" y="${by0}" width="${BX(70)-BX(0)}" height="${bH-bB-by0}" fill="#ef4444" opacity=".05"/>`;
