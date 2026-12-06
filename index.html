@@ -839,6 +839,12 @@ svg.cv{width:100%;height:auto;display:block}
 .needle{transform-origin:64px 62px;transform:rotate(var(--r));animation:cneedle 1s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes cneedle{from{transform:rotate(-90deg)}to{transform:rotate(var(--r))}}
 @media (prefers-reduced-motion:reduce){.needle{animation:none}}
+
+.ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin:.5rem 0 .4rem;border-top:1px solid var(--b1);padding-top:.6rem}
+.ptile{background:var(--b1);border-radius:6px;padding:.4rem .5rem;text-align:center}
+.pt-l{font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:var(--txt3)}
+.pt-v{font-family:'DM Mono',monospace;font-size:1.15rem;font-weight:700}
+.pt-s{font-size:.64rem;color:var(--txt3)}
 </style>
 </head>
 <body>
@@ -1350,6 +1356,19 @@ function coachMetrics(pid){
       if(!lastDate||d>lastDate) lastDate=d;
       if(now-d.getTime()<=7*864e5&&now>=d.getTime()) km7+=km;
     });
+    // performance per tipologia: log vs piano (ritmo atteso, km) + vettori settimanali per la curva
+    const perf={rep:{n:0,sch:0,dp:[],kp:0,kl:0},medio:{n:0,sch:0,dp:[],kp:0,kl:0},lungo:{n:0,sch:0,dp:[],kp:0,kl:0}};
+    plan.forEach((w,wi)=>w.sessions.forEach(x=>{
+      const q=perf[x.type]; if(!q||!(x.km>0)||wi*7+x.day>todayIdx-1) return;
+      q.sch++; const l=lg['w'+wi+'_d'+x.day]; if(!l||!l.completed) return;
+      q.n++; q.kp+=x.km; q.kl+=num(l.km)||0;
+      try{ const ps=parsePaceToSec(l.pace), ex=expectedPace(x); if(ps&&ex) q.dp.push(ps-ex); }catch(e){}
+    }));
+    const vec={ten:[],sIdx:[],byType:{easy:new Array(N).fill(0),medio:new Array(N).fill(0),lungo:new Array(N).fill(0),rep:new Array(N).fill(0),test:new Array(N).fill(0)}};
+    try{ const cs=curveSeries('real');
+      for(let k=0;k<N;k++){ const o=cs.out[Math.min(cs.days-1,k*7+6)]; vec.ten.push(o.ten); vec.sIdx.push(o.sIdx); }
+      cs.imp.forEach((d,di)=>{ const wk=Math.floor(di/7); if(wk>=N) return; d.list.forEach(e=>{ if(e.missed||!e.im||e.im.src!=='log') return; const t=vec.byType[e.s.type]; if(t) t[wk]+=(e.s.km||0)*(e.im&&e.im.k||1); }); });
+    }catch(e){}
     const started=todayIdx>=0, finished=todayIdx>=N*7;
     const wi=Math.min(Math.max(Math.floor(todayIdx/7),0),N-1);
     let est=null;
@@ -1366,7 +1385,7 @@ function coachMetrics(pid){
     }
     if(issues) alerts.push(issues+' log da controllare');
     if(est&&est>goalSec*1.03&&Object.keys(lg).length>3) alerts.push('stima oltre obiettivo');
-    return {pid,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
+    return {pid,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
   } finally { activePid=sv.a; plan=sv.pl; zones=sv.z; START=sv.S; PLAN_KIND=sv.K; PLAN_N=sv.N; PLAN_RACE=sv.R; }
 }
 function coachRows(){
@@ -1404,6 +1423,25 @@ function coachGauge(v,min,max,z1,z2,txt,label,sub){
     <text x="${cx}" y="${cy+17}" text-anchor="middle" font-size="14" font-weight="700" font-family="DM Mono,monospace" fill="${col}">${txt||'—'}</text></svg>
     <div class="g-l">${label}</div></div>`;
 }
+function coachPerf(r){
+  const names={rep:'Ripetute',medio:'Medi',lungo:'Lungo'}, c='';
+  const tiles=['rep','medio','lungo'].map(t=>{
+    const q=r.perf[t], dp=q.dp.length?q.dp.reduce((a,x)=>a+x,0)/q.dp.length:null, kmR=q.kp>0?Math.round(q.kl/q.kp*100):null;
+    const col=dp==null?'var(--txt3)':dp<=2?'#22c55e':dp<=8?'#f59e0b':'#ef4444';
+    const tip=`<b>${names[t]}</b><br>Svolte ${q.n}/${q.sch} previste<br>Ritmo: ${dp==null?'—':(dp>0?'+':'')+Math.round(dp)+'"/km rispetto al ritmo atteso'}<br>Km: ${kmR==null?'—':kmR+'% del piano'}`;
+    return `<div class="ptile" data-tip="${tip.replace(/"/g,'&quot;')}"><div class="pt-l">${names[t]}</div>
+      <div class="pt-v" style="color:${col}">${dp==null?'—':(dp>0?'+':'−')+Math.abs(Math.round(dp))+'"'}</div>
+      <div class="pt-s">${q.n}/${q.sch} sess. · km ${kmR==null?'—':kmR+'%'}</div></div>`;
+  }).join('');
+  // mini grafico vettori: km settimanali per tipo (barre impilate) + curve tenuta e ritmo
+  const N=r.N, W=300,H=70, mxk=Math.max(10,...Array.from({length:N},(_,k)=>Object.values(r.vec.byType).reduce((a,v)=>a+(v[k]||0),0)));
+  const bw=(W-6)/N, CVc={easy:'#7fa893',medio:'#c0a672',lungo:'#b27d88',rep:'#9a92b8',test:'#6aa8a4'};
+  let bars='';
+  for(let k=0;k<N;k++){ let y=H-4; ['easy','medio','rep','lungo','test'].forEach(t=>{ const v=r.vec.byType[t][k]||0; if(v<=0) return; const h=(H-12)*v/mxk; y-=h; bars+=`<rect x="${3+k*bw+1}" y="${y}" width="${bw-2}" height="${h}" fill="${CVc[t]}" opacity=".75"/>`; }); }
+  const ln=(arr,mx,c)=>arr.length?`<polyline points="${arr.map((v,k)=>`${3+k*bw+bw/2},${H-4-(H-12)*Math.min(1,v/mx)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1.8"/>`:'';
+  const mini=`<svg viewBox="0 0 ${W} ${H}" class="cv" data-tip="${('<b>Vettori di allenamento</b><br>Barre: km per tipo (reali, da log)<br><span style=&quot;color:#6f9bd1&quot;>●</span> curva di tenuta · <span style=&quot;color:#f59e0b&quot;>●</span> curva del ritmo').replace(/"/g,'&quot;')}">${bars}${ln(r.vec.ten,45,'#6f9bd1')}${ln(r.vec.sIdx,100,'#f59e0b')}</svg>`;
+  return `<div class="ptiles">${tiles}</div>${mini}<div class="pt-s" style="margin-top:.1rem">km per tipo (barre) · tenuta <span style="color:#6f9bd1">●</span> · ritmo <span style="color:#f59e0b">●</span></div>`;
+}
 function coachGauges(R){
   return R.map(r=>{
     const vol=r.kmSchedPlan>0&&r.nLog?Math.min(130,Math.round(r.kmSchedDone/r.kmSchedPlan*100)):null;
@@ -1411,7 +1449,7 @@ function coachGauges(R){
     return `<div class="coach-card gcard" data-open="${r.pid}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.name}</b><span style="font-size:.7rem;color:var(--txt3)">${r.label} · ${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</span></div>
       <div class="gauges">${coachGauge(r.adh,0,100,70,85,r.adh==null?'—':r.adh+'%','Aderenza','sessioni svolte / previste')}
       ${coachGauge(vol,0,130,70,90,vol==null?'—':vol+'%','Volume','km fatti / km previsti finora')}
-      ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div></div>`;
+      ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div>${coachPerf(r)}</div>`;
   }).join('');
 }
 function renderCoach(){
