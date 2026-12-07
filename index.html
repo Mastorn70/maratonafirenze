@@ -950,12 +950,12 @@ svg.cv{width:100%;height:auto;display:block}
 // ═══════════════════════════════════════════════════════════════
 const FLORENCE_START = new Date(2026,7,24);   // Mon 24 Aug 2026 → Florence 29 Nov 2026
 const ROME_START     = new Date(2026,10,30);  // Mon 30 Nov 2026 → Rome 14 Mar 2027
-let START = FLORENCE_START, PLAN_KIND='florence', PLAN_N=14, PLAN_RACE='Firenze';
+let START = FLORENCE_START, PLAN_KIND='florence', PLAN_N=14, PLAN_RACE='Firenze', PLAN_MAP=weekMapFor('florence',14);
 function parseISODate(str){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(str||''); return m?new Date(+m[1],+m[2]-1,+m[3]):null; }
 // Each athlete profile carries its own plan kind; call this whenever the active athlete changes
 function setPlanContext(p){
   const rome=!!p&&p.planKind==='rome';
-  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?15:14; PLAN_RACE=rome?'Roma':'Firenze';
+  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?((p.planWeeks>=12&&p.planWeeks<=19)?p.planWeeks:15):14; PLAN_RACE=rome?'Roma':'Firenze'; PLAN_MAP=weekMapFor(PLAN_KIND,PLAN_N);
   START=(p&&parseISODate(p.startDate))||(rome?ROME_START:FLORENCE_START);
 }
 function phaseDefs(){
@@ -1113,7 +1113,7 @@ async function syncFromFirebase() {
           garaTestDay: p.garaTestDay ?? 6,
           dayTypes: p.dayTypes || {},
           planRules: p.planRules || {},
-          planKind: p.planKind, startDate: p.startDate
+          planKind: p.planKind, startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6
         });
         zones = calcZones(p.goalMin || 210);
         applySessionEdits();
@@ -1226,29 +1226,45 @@ function capSession(s,cap,phase){
   }
   s.capped=true; return s;
 }
+// Lunghezza variabile del piano Roma: mappa settimana del calendario → settimana "modello" (15 settimane base)
+function raceDateObj(){ const p=store[activePid]||{}; if(p.planKind==='rome'){ const r=parseISODate((p.raceAt||'').slice(0,10)); if(r) return r; const d=new Date(START); d.setDate(d.getDate()+PLAN_N*7-1); return d; } return new Date(2026,10,29); }
+function raceDateShort(){ return raceDateObj().toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'}); }
+function raceDateLong(){ return raceDateObj().toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}); }
+function weekMapFor(kind,N){
+  const base=kind==='rome'?15:14, map=Array.from({length:base},(_,i)=>i);
+  if(kind!=='rome'||!N||N===base) return map;
+  if(N>base){ for(let e=0;e<N-base;e++){ const i=map.lastIndexOf(7); map.splice(i+1,0,7); } }
+  else { for(const r of [4,6,3,2]){ if(map.length<=N) break; const i=map.indexOf(r); if(i>=0) map.splice(i,1); } }
+  return map;
+}
+function planWeeksFromRace(startISO,raceISO){
+  const a=parseISODate(startISO), b=parseISODate(raceISO); if(!a||!b) return null;
+  return Math.floor((b-a)/864e5/7)+1;
+}
 function buildPlan(cfg){
-  const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null}=cfg;
-  const rome=planKind==='rome', N=rome?15:14;
+  const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null,planWeeks=null}=cfg;
+  const rome=planKind==='rome', N=(rome&&planWeeks>=12&&planWeeks<=19)?planWeeks:(rome?15:14), WM=weekMapFor(rome?'rome':'florence',N);
   const start=parseISODate(startDate)||(rome?ROME_START:FLORENCE_START);
   const _pr=planRules;
   const prof=PROFILES_DEF[profileKey];
   const z=calcZones(goalMin);
   const defLong=rome?romeLongKm(prof.peakLong):[20,21,24,17,26,28,30,16,21,prof.peakLong,23,17,10,5];
-  const BASE_LONG=(_pr.longKm&&_pr.longKm.length===N)?[..._pr.longKm]:defLong;
+  const BASE_LONG=(_pr.longKm&&_pr.longKm.length===(rome?15:14))?[..._pr.longKm]:defLong;
   if(garaTestWeek!==null&&garaTestWeek!==undefined&&BASE_LONG[garaTestWeek]!==undefined) BASE_LONG[garaTestWeek]=21;
   const RESTS=rome?[5,8,10,13]:[3,7,11,12];
   const weeks=[];
   for(let wi=0;wi<N;wi++){
-    const isPeak=wi===9, isRest=RESTS.includes(wi),
-          isGara=garaTestWeek!==null&&garaTestWeek!==undefined&&wi===garaTestWeek, isRace=wi===N-1;
-    const recov=rome&&wi<3;
-    const phase=rome?(wi<3?0:wi<9?1:2):(wi<4?0:wi<9?1:2);
-    const longKm=BASE_LONG[wi];
+    const t=WM[wi]??wi;  // settimana modello
+    const isPeak=t===9&&WM.indexOf(9)===wi, isRest=RESTS.includes(t),
+          isGara=garaTestWeek!==null&&garaTestWeek!==undefined&&t===garaTestWeek&&WM.indexOf(t)===wi, isRace=wi===N-1;
+    const recov=rome&&t<3;
+    const phase=rome?(t<3?0:t<9?1:2):(t<4?0:t<9?1:2);
+    const longKm=BASE_LONG[t];
     const rd=[...runDays].sort((a,b)=>a-b);
     const specialDay=isRace?raceDay:garaTestDay;
     const specialIndex=rd.indexOf(specialDay);
     const assigns=recov?romeRecovery(wi,rd.length)
-      :assignSessions(wi,rd.length,longKm,phase,isRest,isPeak,isGara,isRace,z,specialIndex>=0?specialIndex:rd.length-1,rd,dayTypes,_pr);
+      :assignSessions(t,rd.length,longKm,phase,isRest,isPeak,isGara,isRace,z,specialIndex>=0?specialIndex:rd.length-1,rd,dayTypes,_pr);
     const sessions=[];
     for(let day=0;day<7;day++){
       if(rd.includes(day)){
@@ -1261,8 +1277,8 @@ function buildPlan(cfg){
       }
     }
     const runKm=sessions.filter(s=>s.km).reduce((a,s)=>a+(s.km||0),0);
-    const tag=isRace?'race':isGara?'gara':isPeak?'picco':(isRest||(rome&&wi<2))?'scarico':'carico';
-    weeks.push({wi,label:`W${wi+1}`,dateRange:weekLabel(wi,start),sessions,runKm:Math.round(runKm),tag,isPeak,isRest:isRest||(rome&&wi<2)});
+    const tag=isRace?'race':isGara?'gara':isPeak?'picco':(isRest||(rome&&t<2))?'scarico':'carico';
+    weeks.push({wi,label:`W${wi+1}`,dateRange:weekLabel(wi,start),sessions,runKm:Math.round(runKm),tag,isPeak,isRest:isRest||(rome&&t<2)});
   }
   return weeks;
 }
@@ -1369,7 +1385,7 @@ function coachMetrics(pid){
   const sv={a:activePid,pl:plan,z:zones,S:START,K:PLAN_KIND,N:PLAN_N,R:PLAN_RACE};
   try{
     activePid=pid; setPlanContext(p);
-    plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
+    plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6});
     zones=calcZones(p.goalMin||210); applySessionEdits();
     const N=plan.length, todayIdx=Math.floor((Date.now()-START.getTime())/864e5), lg=p.log||{};
     const wkPlan=new Array(N).fill(0), wkDone=new Array(N).fill(0);
@@ -1380,11 +1396,11 @@ function coachMetrics(pid){
     plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type==='cross') crossDur['w'+wi+'_d'+x.day]=x.dur||50; }));
     plan.forEach((w,wi)=>w.sessions.forEach(x=>{
       if(x.type==='cross'){ const eq=(x.dur||50)*CROSS_KMMIN; wkPlan[wi]+=eq; kmPlanTot+=eq;
-        if(wi*7+x.day<=todayIdx-1){ sched++; kmSchedPlan+=eq; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=kmL('w'+wi+'_d'+x.day,l); } }
+        if(wi*7+x.day<=todayIdx-1||(wi*7+x.day===todayIdx&&lg['w'+wi+'_d'+x.day]&&lg['w'+wi+'_d'+x.day].completed)){ sched++; kmSchedPlan+=eq; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=kmL('w'+wi+'_d'+x.day,l); } }
         return; }
       if(x.type==='rest'||x.type==='race'||!(x.km>0)) return;
       wkPlan[wi]+=x.km; kmPlanTot+=x.km;
-      if(wi*7+x.day<=todayIdx-1){ sched++; kmSchedPlan+=x.km; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=num(l.km)||0; } }
+      if(wi*7+x.day<=todayIdx-1||(wi*7+x.day===todayIdx&&lg['w'+wi+'_d'+x.day]&&lg['w'+wi+'_d'+x.day].completed)){ sched++; kmSchedPlan+=x.km; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ done++; kmSchedDone+=num(l.km)||0; } }
     }));
     // km fuori dal piano: sessioni extra e log in giorni senza sessione prevista (fino a oggi)
     const plannedKeys=new Set(); let kmOff=0;
@@ -1404,7 +1420,7 @@ function coachMetrics(pid){
     // performance per tipologia: log vs piano (ritmo atteso, km) + vettori settimanali per la curva
     const perf={rep:{n:0,sch:0,dp:[],kp:0,kl:0},medio:{n:0,sch:0,dp:[],kp:0,kl:0},lungo:{n:0,sch:0,dp:[],kp:0,kl:0}};
     plan.forEach((w,wi)=>w.sessions.forEach(x=>{
-      const q=perf[x.type]; if(!q||!(x.km>0)||wi*7+x.day>todayIdx-1) return;
+      const q=perf[x.type]; if(!q||!(x.km>0)) return; { const _l=lg['w'+wi+'_d'+x.day]; if(wi*7+x.day>todayIdx-1&&!(wi*7+x.day===todayIdx&&_l&&_l.completed)) return; }
       q.sch++; const l=lg['w'+wi+'_d'+x.day]; if(!l||!l.completed) return;
       q.n++; q.kp+=x.km; q.kl+=num(l.km)||0;
       try{ const ps=parsePaceToSec(l.pace), ex=expectedPace(x); if(ps&&ex) q.dp.push(ps-ex); }catch(e){}
@@ -1455,8 +1471,16 @@ function coachRows(){
   return rows;
 }
 function coachRaces(){ const set=new Set(); athGroups().forEach(g=>g.members.forEach(([,p])=>set.add(athLabel(p)))); return [...set]; }
-function coachSetRace(v){ window._coachRace=v; renderCoach(); }
+function coachSetRace(v){ window._coachRace=v; window._coachRaceManual=true; renderCoach(); }
+function coachCurrentLabel(){
+  // etichetta della maratona il cui piano contiene la data di oggi (la più frequente tra gli atleti; a parità la più recente)
+  const cnt={};
+  athGroups().forEach(g=>g.members.forEach(([pid])=>{ try{ const m=coachMetrics(pid); if(m&&m.started&&!m.finished) cnt[m.label]=(cnt[m.label]||0)+1; }catch(e){} }));
+  const ks=Object.keys(cnt); if(!ks.length) return '';
+  return ks.sort((a,b)=>cnt[b]-cnt[a]||(b==='Roma 2027'?1:-1))[0];
+}
 function openCoach(fromPlan){
+  if(!window._coachRaceManual) window._coachRace=coachCurrentLabel();
   window._coachFromPlan=!!fromPlan; hide('scr-profiles'); hide('scr-wizard'); hide('scr-plan'); el('scr-coach').classList.remove('hidden');
   renderCoach();
 }
@@ -1671,7 +1695,7 @@ function renderCoach(){
         <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
           <label style="font-size:.72rem;color:var(--txt3)">Maratona</label>
           <select class="text-input" style="width:auto;padding:.3rem .6rem;font-size:.8rem" onchange="coachSetRace(this.value)">
-            <option value="">Piano in corso (automatico)</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
+            <option value="">Tutti · piano più recente di ciascuno</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
       <div class="coach-card"><div class="cc-t">Avvicinamento al target <span class="cc-h">% del target raggiunto · media di velocità e km/tenuta · clic per aprire</span></div>${tgtSvg}</div>
       <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">clic per aprire</span></div>
@@ -1708,7 +1732,7 @@ function coachHl(pid){ document.querySelectorAll('#scr-coach .cl').forEach(g=>{ 
 const ACT_SCALE={corsa:{l:'Corsa',kpm:null},bici:{l:'Bici',kpm:0.10},ellittica:{l:'Ellittica',kpm:0.13},nuoto:{l:'Nuoto',kpm:0.12},camminata:{l:'Camminata',kpm:0.08},forza:{l:'Forza / palestra',kpm:0.05},altro:{l:'Altro cross',kpm:0.10}};
 function logKmEq(l,sess){
   if(!l) return 0;
-  const act=l.activity||((sess&&sess.type==='cross')?'altro':'corsa'), sc=ACT_SCALE[act]||ACT_SCALE.altro;
+  const act=l.activity||((sess&&sess.type==='cross'&&!(num(l.km)>0&&!(parseAnyTime(l.time)>0)))?'altro':'corsa'), sc=ACT_SCALE[act]||ACT_SCALE.altro;
   if(!sc.kpm) return num(l.km)||0;                       // corsa: 1 a 1
   const t=parseAnyTime(l.time), mins=t>0?t/60:((sess&&sess.dur)||0);
   return mins*sc.kpm;
@@ -1729,7 +1753,7 @@ function renderProfiles(){
         const [pid,p]=g.members[g.members.length-1];
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
         const allS=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate})
+          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6})
           .flatMap(w=>w.sessions).filter(s=>s.type!=='rest');
         const done=Object.keys(p.log||{}).length;
         const pct=allS.length?Math.round(done/allS.length*100):0;
@@ -1973,7 +1997,7 @@ function wizFinish(){
     hide('scr-wizard');
     activePid=pid;
     plan=buildPlan({profileKey:store[pid].profileKey||'intermediate',goalMin:store[pid].goalMin||210,
-      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate});
+      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate,planWeeks:store[pid].planWeeks,raceDay:store[pid].raceDay??6});
     zones=calcZones(store[pid].goalMin||210);
     applySessionEdits();
     show('scr-plan');
@@ -2090,7 +2114,7 @@ function overlayEdits(pl, edits){
 function basePlanFor(p){
   return normalizeRepKm(buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
     runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,
-    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate}));
+    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6}));
 }
 function effectivePlan(p, edits, mode){
   edits = edits || {};
@@ -2298,7 +2322,7 @@ function selectProfile(pid){
   const p=store[pid];
   setPlanContext(p);
   plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
+    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6});
   zones=calcZones(p.goalMin||210);
   applySessionEdits();
   expandedWeek=currentWeekIdx();
@@ -3178,6 +3202,7 @@ function openBulkCalendar(){
     <div class="form-grid" style="margin-bottom:.8rem">
       <div><label class="field-label">Settimana mezza test (n°)</label><input class="text-input" id="bkTestW" type="text" inputmode="numeric" placeholder="non cambiare"></div>
       <div><label class="field-label">Data inizio piano</label><input class="text-input" id="bkStart" type="date"></div>
+      <div><label class="field-label">Data della maratona <span style="text-transform:none;color:var(--txt3)">(piano Roma: si allunga/accorcia)</span></label><input class="text-input" id="bkRace" type="date" value="${(ref.raceAt||'').slice(0,10)}"></div>
       <div><label class="field-label">Lungo di picco (km)</label><input class="text-input" id="bkPeak" type="text" inputmode="numeric" placeholder="non cambiare"></div>
     </div>
     <div class="field-label">Variante ripetute per fase <span style="text-transform:none;color:var(--txt3)">(solo sessioni senza log né modifiche, escluse settimane di scarico/gara)</span></div>
@@ -3242,6 +3267,24 @@ function compactRecoveryWeeks(a,id,nDays,weeks){
   activePid=prev; if(prev&&store[prev]) applySessionEdits();
   return rep;
 }
+// Sposta log/modifiche quando cambia la lunghezza del piano: le settimane "modello" restano agganciate ai loro dati
+function remapPlanWeeks(a,N1,N2){
+  const m1=weekMapFor('rome',N1), m2=weekMapFor('rome',N2);
+  const occ=(m,wi)=>{ let k=0; for(let i=0;i<wi;i++) if(m[i]===m[wi]) k++; return k; };
+  const idx=(m,t,k)=>{ let c=0; for(let i=0;i<m.length;i++) if(m[i]===t){ if(c===k) return i; c++; } return -1; };
+  const stores=['log','sessionEdits'], plan1=[];
+  const tr=wi=>{ if(wi>=m1.length) return wi; return idx(m2,m1[wi],occ(m1,wi)); };
+  const lost=[], out={};
+  stores.forEach(nm=>{
+    const src=a[nm]||{}, dst={};
+    Object.keys(src).forEach(k=>{ const m=/^w(\d+)(_d.*)$/.exec(k); if(!m){ dst[k]=src[k]; return; }
+      const j=tr(+m[1]); if(j<0){ lost.push(nm+':'+k); return; } dst['w'+j+m[2]]=src[k]; });
+    out[nm]=dst;
+  });
+  if(lost.length) return {ok:false,why:'rimuoverebbe settimane con dati ('+lost.length+' voci)'};
+  let moved=0; stores.forEach(nm=>{ Object.keys(a[nm]||{}).forEach(k=>{ const m=/^w(\d+)/.exec(k); if(m&&tr(+m[1])!==+m[1]) moved++; }); a[nm]=out[nm]; });
+  return {ok:true,moved};
+}
 function applyBulkCalendar(){
   const ids=bulkAthleteIds().filter(id=>document.getElementById('bkA_'+id)?.checked);
   if(!ids.length){ showToast('Seleziona almeno un atleta',true); return; }
@@ -3260,8 +3303,9 @@ function applyBulkCalendar(){
   }
   const testW=g('bkTestW').value.trim()?parseInt(g('bkTestW').value)-1:null;
   const start=g('bkStart').value||null, peak=num(g('bkPeak').value)||null;
+  const raceIn=g('bkRace').value||null, raceChanged=!!raceIn&&ids.some(i=>(store[i].raceAt||'').slice(0,10)!==raceIn&&store[i].planKind==='rome');
   const vars=[g('bkV0').value,g('bkV1').value,g('bkV2').value];
-  if(!days&&testW===null&&!start&&!peak&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
+  if(!days&&testW===null&&!start&&!peak&&!raceChanged&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
   if(!confirm(`Applicare le modifiche a ${ids.length} atleti?\n${ids.map(i=>'• '+store[i].name).join('\n')}`)) return;
   const prevPid=activePid; const report=[]; let nEdits=0;
   ids.forEach(id=>{
@@ -3273,8 +3317,29 @@ function applyBulkCalendar(){
     }
     if(start){
       const old=a.startDate||(a.planKind==='rome'?'2026-11-30':null);
-      if(a.raceAt&&old){ const d=(new Date(start)-new Date(old))/864e5; const r=new Date(a.raceAt); r.setDate(r.getDate()+Math.round(d)); a.raceAt=r.toISOString().slice(0,16); }
+      if(a.planKind==='rome'&&!raceIn){
+        // la data gara resta ferma: cambia solo la lunghezza del piano
+        const rd=(a.raceAt||'2027-03-14').slice(0,10), N2=planWeeksFromRace(start,rd), N1=(a.planWeeks>=12&&a.planWeeks<=19)?a.planWeeks:15;
+        if(N2&&N2>=12&&N2<=19){ const r=remapPlanWeeks(a,N1,N2); if(r.ok){ a.planWeeks=N2; notes.push(N2+' settimane (gara invariata)'); } else { notes.push('inizio NON applicato: '+r.why); return report.push(a.name+': '+notes.join(', ')); } }
+        else { notes.push('inizio NON applicato: servono 12–19 settimane fino alla gara'); return report.push(a.name+': '+notes.join(', ')); }
+      } else if(a.raceAt&&old&&a.planKind!=='rome'){ const d=(new Date(start)-new Date(old))/864e5; const r=new Date(a.raceAt); r.setDate(r.getDate()+Math.round(d)); a.raceAt=r.toISOString().slice(0,16); }
       a.startDate=start; notes.push('inizio '+start.split('-').reverse().join('/'));
+    }
+    if(raceIn){
+      if(a.planKind!=='rome'){ if(raceChanged) notes.push('data gara ignorata (piano non Roma)'); }
+      else if((a.raceAt||'').slice(0,10)!==raceIn){
+        const st=a.startDate||'2026-11-30', N2=planWeeksFromRace(st,raceIn), N1=(a.planWeeks>=12&&a.planWeeks<=19)?a.planWeeks:15;
+        if(!N2||N2<12||N2>19){ notes.push('data gara fuori intervallo (servono 12–19 settimane dall\'inizio piano)'); }
+        else {
+          const r=remapPlanWeeks(a,N1,N2);
+          if(!r.ok){ notes.push('data gara NON applicata: '+r.why); }
+          else {
+            a.planWeeks=N2; a.raceDay=(parseISODate(raceIn).getDay()+6)%7;
+            a.raceAt=raceIn+'T'+((a.raceAt||'').slice(11,16)||'08:30');
+            notes.push('gara '+raceIn.split('-').reverse().join('/')+' · '+N2+' settimane'+(r.moved?' ('+r.moved+' chiavi spostate)':''));
+          }
+        }
+      }
     }
     if(peak){
       const N=a.planKind==='rome'?15:14;
@@ -4546,7 +4611,7 @@ function importOneJSON(input){
       saveStore(store);
       input.value='';
       plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate});
+        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6});
       zones=calcZones(p.goalMin||210);
       renderTopbar();
       renderTab();
@@ -5083,7 +5148,8 @@ const WO_VARIANTS=[
 const WO_GROUPS={rep:'Ripetute',medio:'Medio',lungo:'Lungo'};
 function weekPhase(wi){
   const rome=PLAN_KIND==='rome';
-  return rome?(wi<3?0:wi<9?1:2):(wi<4?0:wi<9?1:2);
+  const t=(PLAN_MAP&&PLAN_MAP[wi]!==undefined)?PLAN_MAP[wi]:wi;
+  return rome?(t<3?0:t<9?1:2):(t<4?0:t<9?1:2);
 }
 // Valuta una variante nel contesto del piano: ritorna {ok, why}
 function variantFit(v,wi,day,km){
@@ -6618,7 +6684,7 @@ function printPlan() {
       <div class="pr-cover-stat"><span class="pr-cover-val">${pd.icon} ${pd.name}</span><span class="pr-cover-lbl">Profilo</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${fmtGoal(p.goalMin||210)}</span><span class="pr-cover-lbl">Obiettivo</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${fmtPace(mpSec)} /km</span><span class="pr-cover-lbl">Ritmo MP</span></div>
-      <div class="pr-cover-stat"><span class="pr-cover-val">${PLAN_KIND==='rome'?'14 Mar 2027':'29 Nov 2026'}</span><span class="pr-cover-lbl">Data gara</span></div>
+      <div class="pr-cover-stat"><span class="pr-cover-val">${raceDateShort()}</span><span class="pr-cover-lbl">Data gara</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${formatPlanKm(peakLongKm)} km</span><span class="pr-cover-lbl">Lungo picco</span></div>
     </div>
     <div class="pr-cover-zones">${zonePills}</div>
@@ -6659,7 +6725,7 @@ function printPlan() {
     <div class="pr-legend-grid">${legendRows}</div>
     <div class="pr-tip-grid">${tips}</div>
     <div class="pr-footer">
-      Maratona di ${PLAN_RACE==='Roma'?'Roma':'Firenze'} · ${PLAN_KIND==='rome'?'14 marzo 2027':'29 novembre 2026'} · Piano generato il ${new Date().toLocaleDateString('it-IT')} ·
+      Maratona di ${PLAN_RACE==='Roma'?'Roma':'Firenze'} · ${raceDateLong()} · Piano generato il ${new Date().toLocaleDateString('it-IT')} ·
       ${pd.icon} ${p.name} · Obiettivo ${fmtGoal(p.goalMin||210)} · MP ${fmtPace(mpSec)} /km
     </div>
   </div>`;
