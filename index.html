@@ -1700,8 +1700,8 @@ function renderCoach(){
             <option value="">Tutti · piano più recente di ciascuno</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
       <div class="coach-card"><div class="cc-t">Avvicinamento al target <span class="cc-h">% del target raggiunto · media di velocità e km/tenuta · clic per aprire</span></div>${tgtSvg}</div>
-      <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">clic per aprire</span></div>
-      <div class="gauge-grid">${coachGauges(R)}</div>
+      <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">dal più al meno performante · clic per aprire</span></div>
+      <div class="gauge-grid">${coachGauges(tg.map(x=>x.r))}</div>
       <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Profilo delle qualità <span class="cc-h">passa sui punti · usa i nomi della legenda sotto per nascondere</span></div><div class="cleg-row">${legend}</div>${coachRadar(R,pal)}</div>
       <div class="coach-grid" style="margin-top:1rem">
         <div class="coach-card"><div class="cc-t">Stato degli atleti</div>${donut}</div>
