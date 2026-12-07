@@ -3032,6 +3032,7 @@ const ADDONS=[
   {id:'forza', icon:'🏋️', label:'Forza',        text:'Forza: 3×8–10 squat + affondi + stacchi a una gamba + 3×15 calf raise (carico medio, tecnica pulita).'},
   {id:'salite',icon:'⛰',  label:'Salite brevi', text:'Salite brevi: 6–8×10" in salita (6–8%) a sforzo alto, recupero tornando piano. Passo corto e spinta.'},
   {id:'drills',icon:'🦵', label:'Drills',       text:'Drills: skip A/B, calciata dietro, corsa balzata 2×30 m, poi 4 allunghi progressivi.'},
+  {id:'circuito', icon:'💪', label:'Forza runner 30′', text:'Forza runner (30′). Riscaldamento 5′: corsa sul posto, mobilità anche, slanci alternati delle gambe, circonduzioni braccia, squat leggeri (1′ ciascuno). Circuito di forza 20′: 2 giri, rec. 30–40″ tra gli esercizi e ~1′ tra i giri — 1) Squat 15 rip. · 2) Affondi alternati 10 rip. per gamba · 3) Ponte glutei 15 rip. · 4) Sollevamento sulle punte 20 rip. · 5) Equilibrio su una gamba con busto inclinato 10 rip. per gamba · 6) Plank 30–40″. Defaticamento 5′: stretching quadricipiti, glutei e polpacci, mobilità colonna, respirazione.'},
   {id:'core',  icon:'🧱', label:'Core',         text:'Core: plank 3×45" + side plank 2×30" per lato + ponte glutei 2×12.'},
 ];
 const addonById=id=>ADDONS.find(a=>a.id===id);
@@ -3260,6 +3261,7 @@ function openBulkCalendar(){
       <div><label class="field-label">Settimana mezza test (n°)</label><input class="text-input" id="bkTestW" type="text" inputmode="numeric" placeholder="non cambiare"></div>
       <div><label class="field-label">Data inizio piano</label><input class="text-input" id="bkStart" type="date"></div>
       <div><label class="field-label">Data della gara <span style="text-transform:none;color:var(--txt3)">(piani gara: si allunga/accorcia, 8–19 sett.)</span></label><input class="text-input" id="bkRace" type="date" value="${(ref.raceAt||'').slice(0,10)}"></div>
+      <div><label class="field-label">Seduta forza settimanale <span style="text-transform:none;color:var(--txt3)">(Forza runner 30′ nel giorno scelto, dalla settimana 1 fino al taper)</span></label><select class="text-input" id="bkForza"><option value="">non cambiare</option>${[0,1,2,3,4,5,6].map(d=>`<option value="${d}">${DAYS_L[d]}</option>`).join('')}<option value="off">Togli da tutte le settimane</option></select></div>
       <div><label class="field-label">Km massimi lun–ven <span style="text-transform:none;color:var(--txt3)">(no lungo/gare · 0 = nessun limite)</span></label><input class="text-input" id="bkCap" type="text" inputmode="numeric" placeholder="non cambiare" value=""></div>
       <div><label class="field-label">Lungo di picco (km)</label><input class="text-input" id="bkPeak" type="text" inputmode="numeric" placeholder="non cambiare"></div>
     </div>
@@ -3376,9 +3378,10 @@ function applyBulkCalendar(){
   const testW=g('bkTestW').value.trim()?parseInt(g('bkTestW').value)-1:null;
   const start=g('bkStart').value||null, peak=num(g('bkPeak').value)||null;
   const capRaw=g('bkCap').value.trim(), capIn=capRaw===''?null:Math.max(0,Math.min(40,Math.round(num(capRaw)||0)));
+  const forzaIn=g('bkForza').value;
   const raceIn=g('bkRace').value||null, raceChanged=!!raceIn&&ids.some(i=>(store[i].raceAt||'').slice(0,10)!==raceIn&&store[i].planKind==='rome');
   const vars=[g('bkV0').value,g('bkV1').value,g('bkV2').value];
-  if(!days&&testW===null&&!start&&!peak&&capIn===null&&!raceChanged&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
+  if(!days&&testW===null&&!start&&!peak&&capIn===null&&!forzaIn&&!raceChanged&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
   if(!confirm(`Applicare le modifiche a ${ids.length} atleti?\n${ids.map(i=>'• '+store[i].name).join('\n')}`)) return;
   try{ const bak={ts:Date.now(),athletes:{}}; ids.forEach(i=>bak.athletes[i]=JSON.parse(JSON.stringify(store[i]))); localStorage.setItem('mfv3_bulk_bak',JSON.stringify(bak)); }catch(e){}
   const prevPid=activePid; const report=[]; let nEdits=0;
@@ -3414,6 +3417,19 @@ function applyBulkCalendar(){
           }
         }
       }
+    }
+    if(forzaIn){
+      const bk=activePid; activePid=id; setPlanContext(a); applySessionEdits();
+      const N=plan.length; a.sessionEdits=a.sessionEdits||{}; let n=0, skipped=0;
+      plan.forEach((w,wi)=>{
+        if(forzaIn==='off'){ w.sessions.forEach(x=>{ const k=`w${wi}_d${x.day}`, e=a.sessionEdits[k]; if(e&&Array.isArray(e.addons)&&e.addons.some(z=>z.id==='circuito')){ e.addons=e.addons.filter(z=>z.id!=='circuito'); if(!e.addons.length) delete e.addons; if(!Object.keys(e).length) delete a.sessionEdits[k]; n++; } }); return; }
+        if(wi>=N-2) return;                                   // niente forza nel taper e nella gara
+        const d=+forzaIn, x=w.sessions.find(q=>q.day===d);
+        if(!x||!['easy','cross','medio'].includes(x.type)){ skipped++; return; }
+        const k=`w${wi}_d${d}`, e=a.sessionEdits[k]=a.sessionEdits[k]||{}; e.addons=Array.isArray(e.addons)?e.addons.filter(z=>z.id!=='circuito'):[]; e.addons.push({id:'circuito',text:addonById('circuito').text}); n++;
+      });
+      activePid=bk;
+      notes.push(forzaIn==='off'?('forza tolta da '+n+' sedute'):('forza '+DAYS_L[+forzaIn]+': '+n+' sedute'+(skipped?', '+skipped+' settimane saltate (giorno senza seduta facile/cross/medio)':'')));
     }
     if(capIn!==null){ a.planRules={kmEasy:10,kmMedio:14,kmRep:13,...(a.planRules||{}),capWeek:capIn||0}; notes.push(capIn?('max '+capIn+' km lun–ven'):'limite lun–ven tolto'); }
     if(peak){
