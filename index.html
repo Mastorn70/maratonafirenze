@@ -959,14 +959,16 @@ function setPlanContext(p){
   START=(p&&parseISODate(p.startDate))||(rome?ROME_START:FLORENCE_START);
 }
 function phaseDefs(){
-  return PLAN_KIND==='rome' ? [
-    {name:'Recupero & Ripresa',badge:'Fase 1',weeks:[0,1,2]},
-    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:[3,4,5,6,7,8]},
-    {name:'Picco & Taper',    badge:'Fase 3',weeks:[9,10,11,12,13,14]}]
-  : [
-    {name:'Base Aerobica',    badge:'Fase 1',weeks:[0,1,2,3]},
-    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:[4,5,6,7,8]},
-    {name:'Picco & Taper',    badge:'Fase 3',weeks:[9,10,11,12,13]}];
+  const n=(plan&&plan.length)||PLAN_N, rng=(a,b)=>Array.from({length:Math.max(0,Math.min(b,n)-a)},(_,k)=>a+k);
+  if(PLAN_KIND!=='rome') return [
+    {name:'Base Aerobica',badge:'Fase 1',weeks:rng(0,4)},
+    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:rng(4,9)},
+    {name:'Picco & Taper',    badge:'Fase 3',weeks:rng(9,n)}];
+  const pk=Math.max(0,PLAN_MAP.indexOf(9));              // settimana di picco nel calendario attuale
+  return [
+    {name:'Recupero & Ripresa',badge:'Fase 1',weeks:rng(0,3)},
+    {name:'Sviluppo Specifico',badge:'Fase 2',weeks:rng(3,pk)},
+    {name:'Picco & Taper',    badge:'Fase 3',weeks:rng(pk,n)}];
 }
 const DAYS_S = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const DAYS_L = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
@@ -1210,7 +1212,7 @@ function romeRecovery(r,n){
   return pool[r].slice(0,n);
 }
 function capSession(s,cap,phase){
-  if(!cap||!s.km||s.km<=cap||['race','test'].includes(s.type)) return s;
+  if(!cap||!s.km||s.km<=cap||['race','test','lungo'].includes(s.type)) return s;
   const o=s.km; s=Object.assign({},s);
   if(s.type==='easy'||s.type==='cross'){ s.km=cap; }
   else if(s.type==='medio'){ s.km=cap; s.desc=s.zone==='mp'?`2 km risc. + ${Math.max(2,cap-3)} km a ritmo maratona + 1 def.`:`3 km risc. + ${Math.max(2,cap-5)} km soglia + 2 km def.`; }
@@ -3203,6 +3205,7 @@ function openBulkCalendar(){
       <div><label class="field-label">Settimana mezza test (n°)</label><input class="text-input" id="bkTestW" type="text" inputmode="numeric" placeholder="non cambiare"></div>
       <div><label class="field-label">Data inizio piano</label><input class="text-input" id="bkStart" type="date"></div>
       <div><label class="field-label">Data della maratona <span style="text-transform:none;color:var(--txt3)">(piano Roma: si allunga/accorcia)</span></label><input class="text-input" id="bkRace" type="date" value="${(ref.raceAt||'').slice(0,10)}"></div>
+      <div><label class="field-label">Km massimi lun–ven <span style="text-transform:none;color:var(--txt3)">(no lungo/gare · 0 = nessun limite)</span></label><input class="text-input" id="bkCap" type="text" inputmode="numeric" placeholder="non cambiare" value=""></div>
       <div><label class="field-label">Lungo di picco (km)</label><input class="text-input" id="bkPeak" type="text" inputmode="numeric" placeholder="non cambiare"></div>
     </div>
     <div class="field-label">Variante ripetute per fase <span style="text-transform:none;color:var(--txt3)">(solo sessioni senza log né modifiche, escluse settimane di scarico/gara)</span></div>
@@ -3213,6 +3216,7 @@ function openBulkCalendar(){
     </div>
     <div class="modal-actions">
       <button class="modal-btn cancel" onclick="closeModal()">Annulla</button>
+      <button class="modal-btn cancel" onclick="restoreBulkCalendar()" title="Ripristina gli atleti come erano prima dell'ultima applicazione">↩ Annulla ultima applicazione</button>
       <button class="modal-btn save" onclick="applyBulkCalendar()">Applica ai selezionati</button>
     </div>`;
   el('modal').classList.remove('hidden');
@@ -3269,31 +3273,34 @@ function compactRecoveryWeeks(a,id,nDays,weeks){
 }
 // Sposta log/modifiche quando cambia la lunghezza del piano: le settimane "modello" restano agganciate ai loro dati
 function remapPlanWeeks(a,N1,N2){
+  // Piano rigenerato con la nuova lunghezza. I LOG non si toccano (restano alle chiavi settimana/giorno originali).
+  // Le modifiche manuali alle sedute seguono la loro settimana "modello"; se una settimana viene tolta, si tolgono prima quelle senza modifiche.
   const m1=weekMapFor('rome',N1,a.planDrop);
-  let drop=a.planDrop;
-  if(N2<15){ // scegli quali settimane togliere: prima quelle senza dati
-    const used=new Set(); ['log','sessionEdits'].forEach(nm=>Object.keys(a[nm]||{}).forEach(k=>{ const mm=/^w(\d+)_/.exec(k); if(mm&&m1[+mm[1]]!==undefined) used.add(m1[+mm[1]]); }));
-    const c=[4,6,3,2,7,1].filter(t=>!used.has(t)); drop=c.concat([4,6,3,2,7].filter(t=>used.has(t)));
-  } else drop=null;
+  let drop=null;
+  if(N2<15){
+    const used=new Set(Object.keys(a.sessionEdits||{}).map(k=>/^w(\d+)_/.exec(k)).filter(Boolean).map(mm=>m1[+mm[1]]));
+    const c=[4,6,3,2,7,1]; drop=c.filter(t=>!used.has(t)).concat(c.filter(t=>used.has(t)));
+  }
   const m2=weekMapFor('rome',N2,drop);
   const occ=(m,wi)=>{ let k=0; for(let i=0;i<wi;i++) if(m[i]===m[wi]) k++; return k; };
-  const idx=(m,t,k)=>{ let c=0; for(let i=0;i<m.length;i++) if(m[i]===t){ if(c===k) return i; c++; } return -1; };
-  const stores=['log','sessionEdits'], plan1=[];
-  const tr=wi=>{ if(wi>=m1.length) return wi+(N2-N1); let j=idx(m2,m1[wi],occ(m1,wi));
-    if(j<0){ j=m2.lastIndexOf(m1[wi]); }                       // occorrenza extra tolta: usa l'ultima rimasta
-    for(let t=m1[wi]-1;j<0&&t>=0;t--) j=m2.lastIndexOf(t);     // settimana tolta: unisci alla precedente
-    return j; };
-  const lost=[], out={};
-  stores.forEach(nm=>{
-    const src=a[nm]||{}, dst={};
-    Object.keys(src).forEach(k=>{ const m=/^w(\d+)(_d.*)$/.exec(k); if(!m){ dst[k]=src[k]; return; }
-      const j=tr(+m[1]); if(j<0||('w'+j+m[2]) in dst){ lost.push(nm+':'+k); return; } dst['w'+j+m[2]]=src[k]; });
-    out[nm]=dst;
-  });
-  if(lost.length) return {ok:false,why:'la settimana tolta ha dati che si sovrapporrebbero ad altri log ('+lost.join(', ')+')'};
-  let moved=0; stores.forEach(nm=>{ Object.keys(a[nm]||{}).forEach(k=>{ const m=/^w(\d+)/.exec(k); if(m&&tr(+m[1])!==+m[1]) moved++; }); a[nm]=out[nm]; });
-  a.planDrop=drop||undefined; if(!drop) delete a.planDrop;
-  return {ok:true,moved};
+  const tr=wi=>{ if(wi>=m1.length) return wi+(N2-N1); const t=m1[wi]; let c=0,j=-1;
+    for(let i=0;i<m2.length;i++) if(m2[i]===t){ if(c===occ(m1,wi)){ j=i; break; } c++; }
+    return j<0?m2.lastIndexOf(t):j; };
+  const out={}; let dropped=0, kept=0;
+  Object.keys(a.sessionEdits||{}).forEach(k=>{ const mm=/^w(\d+)(_.*)$/.exec(k); if(!mm){ out[k]=a.sessionEdits[k]; return; }
+    const j=tr(+mm[1]); const nk='w'+j+mm[2]; if(j<0||nk in out){ dropped++; return; } out[nk]=a.sessionEdits[k]; kept++; });
+  a.sessionEdits=out; if(drop) a.planDrop=drop; else delete a.planDrop;
+  return {ok:true,moved:0,edits:dropped};
+}
+function restoreBulkCalendar(){
+  let bak=null; try{ bak=JSON.parse(localStorage.getItem('mfv3_bulk_bak')||'null'); }catch(e){}
+  if(!bak||!bak.athletes){ alert('Nessuna applicazione precedente da annullare.'); return; }
+  const names=Object.keys(bak.athletes).map(i=>bak.athletes[i].name);
+  if(!confirm('Ripristinare lo stato precedente di:\n'+names.join('\n')+'\n(salvato il '+new Date(bak.ts).toLocaleString('it-IT')+')?')) return;
+  Object.keys(bak.athletes).forEach(i=>{ store[i]=bak.athletes[i]; });
+  localStorage.removeItem('mfv3_bulk_bak'); saveStore(store); closeModal();
+  if(activePid&&store[activePid]){ try{ applySessionEdits(); }catch(e){} renderTab(); }
+  alert('Ripristinato.');
 }
 function applyBulkCalendar(){
   const ids=bulkAthleteIds().filter(id=>document.getElementById('bkA_'+id)?.checked);
@@ -3313,10 +3320,12 @@ function applyBulkCalendar(){
   }
   const testW=g('bkTestW').value.trim()?parseInt(g('bkTestW').value)-1:null;
   const start=g('bkStart').value||null, peak=num(g('bkPeak').value)||null;
+  const capRaw=g('bkCap').value.trim(), capIn=capRaw===''?null:Math.max(0,Math.min(40,Math.round(num(capRaw)||0)));
   const raceIn=g('bkRace').value||null, raceChanged=!!raceIn&&ids.some(i=>(store[i].raceAt||'').slice(0,10)!==raceIn&&store[i].planKind==='rome');
   const vars=[g('bkV0').value,g('bkV1').value,g('bkV2').value];
-  if(!days&&testW===null&&!start&&!peak&&!raceChanged&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
+  if(!days&&testW===null&&!start&&!peak&&capIn===null&&!raceChanged&&!vars.some(Boolean)){ showToast('Compila almeno un campo da cambiare',true); return; }
   if(!confirm(`Applicare le modifiche a ${ids.length} atleti?\n${ids.map(i=>'• '+store[i].name).join('\n')}`)) return;
+  try{ const bak={ts:Date.now(),athletes:{}}; ids.forEach(i=>bak.athletes[i]=JSON.parse(JSON.stringify(store[i]))); localStorage.setItem('mfv3_bulk_bak',JSON.stringify(bak)); }catch(e){}
   const prevPid=activePid; const report=[]; let nEdits=0;
   ids.forEach(id=>{
     const a=store[id], notes=[];
@@ -3346,11 +3355,12 @@ function applyBulkCalendar(){
           else {
             a.planWeeks=N2; a.raceDay=(parseISODate(raceIn).getDay()+6)%7;
             a.raceAt=raceIn+'T'+((a.raceAt||'').slice(11,16)||'08:30');
-            notes.push('gara '+raceIn.split('-').reverse().join('/')+' · '+N2+' settimane'+(r.moved?' ('+r.moved+' chiavi spostate)':''));
+            notes.push('gara '+raceIn.split('-').reverse().join('/')+' · '+N2+' settimane'+(r.edits?' · piano rigenerato ('+r.edits+' modifiche di settimane tolte scartate)':' · piano rigenerato'));
           }
         }
       }
     }
+    if(capIn!==null){ a.planRules={kmEasy:10,kmMedio:14,kmRep:13,...(a.planRules||{}),capWeek:capIn||0}; notes.push(capIn?('max '+capIn+' km lun–ven'):'limite lun–ven tolto'); }
     if(peak){
       const N=a.planKind==='rome'?15:14;
       if(a.planKind==='rome') a.planRules={kmEasy:10,kmMedio:14,kmRep:13,...(a.planRules||{}),longKm:romeLongKm(peak)};
@@ -3712,10 +3722,10 @@ function renderRomaInfo(){
   const r=p.roma||{};
   const long=(p.planRules&&p.planRules.longKm)||romeLongKm(32);
   return `<div class="adh-chart" style="margin-bottom:1.25rem">
-    <div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem">🏛 Maratona di Roma · domenica 14 marzo 2027</div>
+    <div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem">🏛 Maratona di Roma · ${raceDateObj().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
     <div style="font-size:.76rem;color:var(--txt2);line-height:1.6">
       ${r.florenceSec?`Firenze ${fmtHMS(r.florenceSec)} (${fmtPace(r.florenceMp)}/km) → Roma obiettivo <b style="color:var(--txt)">${fmtGoal(p.goalMin)}</b>, ritmo <b style="color:var(--accent)">${fmtPace(Math.round((p.goalMin||210)*60/42.195))}/km</b> (−${r.deltaSec} s/km).<br>`:''}
-      <b>W1–2</b> recupero dopo la maratona, <b>W3</b> ripresa, <b>W4–9</b> sviluppo con lunghi alternati (pesanti e più leggeri), <b>W10</b> picco (${long[9]} km, 1/2), <b>W12</b> mezza test (21/2), <b>W14</b> scarico, <b>W15</b> gara.
+      <b>W1–2</b> recupero dopo la maratona, <b>W3</b> ripresa, <b>W4–${PLAN_MAP.indexOf(9)}</b> sviluppo con lunghi alternati (pesanti e più leggeri), <b>W${PLAN_MAP.indexOf(9)+1}</b> picco (${long[9]} km, 1/2), <b>W${PLAN_N-1}</b> scarico, <b>W${PLAN_N}</b> gara.
       ${r.fromName?`<br><span style="color:var(--txt3)">Partenza dal lavoro già fatto per Firenze${r.maxLong?` (lungo massimo ${r.maxLong} km`:''}${r.avgKm?`, ~${r.avgKm} km/sett. prima della gara`:''}${r.maxLong?')':''}: il volume si ricostruisce in poche settimane e il tempo va su qualità e ritmo gara.</span>`:''}
     </div></div>`;
 }
