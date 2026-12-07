@@ -955,7 +955,7 @@ function parseISODate(str){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(str||''); re
 // Each athlete profile carries its own plan kind; call this whenever the active athlete changes
 function setPlanContext(p){
   const rome=!!p&&p.planKind==='rome';
-  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?((p.planWeeks>=12&&p.planWeeks<=19)?p.planWeeks:15):14; PLAN_RACE=rome?'Roma':'Firenze'; PLAN_MAP=weekMapFor(PLAN_KIND,PLAN_N);
+  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?((p.planWeeks>=12&&p.planWeeks<=19)?p.planWeeks:15):14; PLAN_RACE=rome?'Roma':'Firenze'; PLAN_MAP=weekMapFor(PLAN_KIND,PLAN_N,p&&p.planDrop);
   START=(p&&parseISODate(p.startDate))||(rome?ROME_START:FLORENCE_START);
 }
 function phaseDefs(){
@@ -1113,7 +1113,7 @@ async function syncFromFirebase() {
           garaTestDay: p.garaTestDay ?? 6,
           dayTypes: p.dayTypes || {},
           planRules: p.planRules || {},
-          planKind: p.planKind, startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6
+          planKind: p.planKind, startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6
         });
         zones = calcZones(p.goalMin || 210);
         applySessionEdits();
@@ -1230,11 +1230,11 @@ function capSession(s,cap,phase){
 function raceDateObj(){ const p=store[activePid]||{}; if(p.planKind==='rome'){ const r=parseISODate((p.raceAt||'').slice(0,10)); if(r) return r; const d=new Date(START); d.setDate(d.getDate()+PLAN_N*7-1); return d; } return new Date(2026,10,29); }
 function raceDateShort(){ return raceDateObj().toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'}); }
 function raceDateLong(){ return raceDateObj().toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}); }
-function weekMapFor(kind,N){
+function weekMapFor(kind,N,drop){
   const base=kind==='rome'?15:14, map=Array.from({length:base},(_,i)=>i);
   if(kind!=='rome'||!N||N===base) return map;
   if(N>base){ for(let e=0;e<N-base;e++){ const i=map.lastIndexOf(7); map.splice(i+1,0,7); } }
-  else { for(const r of [4,6,3,2]){ if(map.length<=N) break; const i=map.indexOf(r); if(i>=0) map.splice(i,1); } }
+  else { const order=(drop&&drop.length?drop:[4,6,3,2,7]); for(const r of order){ if(map.length<=N) break; const i=map.indexOf(r); if(i>=0) map.splice(i,1); } }
   return map;
 }
 function planWeeksFromRace(startISO,raceISO){
@@ -1243,7 +1243,7 @@ function planWeeksFromRace(startISO,raceISO){
 }
 function buildPlan(cfg){
   const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null,planWeeks=null}=cfg;
-  const rome=planKind==='rome', N=(rome&&planWeeks>=12&&planWeeks<=19)?planWeeks:(rome?15:14), WM=weekMapFor(rome?'rome':'florence',N);
+  const rome=planKind==='rome', N=(rome&&planWeeks>=12&&planWeeks<=19)?planWeeks:(rome?15:14), WM=weekMapFor(rome?'rome':'florence',N,cfg.planDrop);
   const start=parseISODate(startDate)||(rome?ROME_START:FLORENCE_START);
   const _pr=planRules;
   const prof=PROFILES_DEF[profileKey];
@@ -1385,7 +1385,7 @@ function coachMetrics(pid){
   const sv={a:activePid,pl:plan,z:zones,S:START,K:PLAN_KIND,N:PLAN_N,R:PLAN_RACE};
   try{
     activePid=pid; setPlanContext(p);
-    plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6});
+    plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6});
     zones=calcZones(p.goalMin||210); applySessionEdits();
     const N=plan.length, todayIdx=Math.floor((Date.now()-START.getTime())/864e5), lg=p.log||{};
     const wkPlan=new Array(N).fill(0), wkDone=new Array(N).fill(0);
@@ -1753,7 +1753,7 @@ function renderProfiles(){
         const [pid,p]=g.members[g.members.length-1];
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
         const allS=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6})
+          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6})
           .flatMap(w=>w.sessions).filter(s=>s.type!=='rest');
         const done=Object.keys(p.log||{}).length;
         const pct=allS.length?Math.round(done/allS.length*100):0;
@@ -1997,7 +1997,7 @@ function wizFinish(){
     hide('scr-wizard');
     activePid=pid;
     plan=buildPlan({profileKey:store[pid].profileKey||'intermediate',goalMin:store[pid].goalMin||210,
-      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate,planWeeks:store[pid].planWeeks,raceDay:store[pid].raceDay??6});
+      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate,planWeeks:store[pid].planWeeks,planDrop:store[pid].planDrop,raceDay:store[pid].raceDay??6});
     zones=calcZones(store[pid].goalMin||210);
     applySessionEdits();
     show('scr-plan');
@@ -2114,7 +2114,7 @@ function overlayEdits(pl, edits){
 function basePlanFor(p){
   return normalizeRepKm(buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
     runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,
-    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6}));
+    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6}));
 }
 function effectivePlan(p, edits, mode){
   edits = edits || {};
@@ -2322,7 +2322,7 @@ function selectProfile(pid){
   const p=store[pid];
   setPlanContext(p);
   plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6});
+    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6});
   zones=calcZones(p.goalMin||210);
   applySessionEdits();
   expandedWeek=currentWeekIdx();
@@ -3269,20 +3269,30 @@ function compactRecoveryWeeks(a,id,nDays,weeks){
 }
 // Sposta log/modifiche quando cambia la lunghezza del piano: le settimane "modello" restano agganciate ai loro dati
 function remapPlanWeeks(a,N1,N2){
-  const m1=weekMapFor('rome',N1), m2=weekMapFor('rome',N2);
+  const m1=weekMapFor('rome',N1,a.planDrop);
+  let drop=a.planDrop;
+  if(N2<15){ // scegli quali settimane togliere: prima quelle senza dati
+    const used=new Set(); ['log','sessionEdits'].forEach(nm=>Object.keys(a[nm]||{}).forEach(k=>{ const mm=/^w(\d+)_/.exec(k); if(mm&&m1[+mm[1]]!==undefined) used.add(m1[+mm[1]]); }));
+    const c=[4,6,3,2,7,1].filter(t=>!used.has(t)); drop=c.concat([4,6,3,2,7].filter(t=>used.has(t)));
+  } else drop=null;
+  const m2=weekMapFor('rome',N2,drop);
   const occ=(m,wi)=>{ let k=0; for(let i=0;i<wi;i++) if(m[i]===m[wi]) k++; return k; };
   const idx=(m,t,k)=>{ let c=0; for(let i=0;i<m.length;i++) if(m[i]===t){ if(c===k) return i; c++; } return -1; };
   const stores=['log','sessionEdits'], plan1=[];
-  const tr=wi=>{ if(wi>=m1.length) return wi; return idx(m2,m1[wi],occ(m1,wi)); };
+  const tr=wi=>{ if(wi>=m1.length) return wi+(N2-N1); let j=idx(m2,m1[wi],occ(m1,wi));
+    if(j<0){ j=m2.lastIndexOf(m1[wi]); }                       // occorrenza extra tolta: usa l'ultima rimasta
+    for(let t=m1[wi]-1;j<0&&t>=0;t--) j=m2.lastIndexOf(t);     // settimana tolta: unisci alla precedente
+    return j; };
   const lost=[], out={};
   stores.forEach(nm=>{
     const src=a[nm]||{}, dst={};
     Object.keys(src).forEach(k=>{ const m=/^w(\d+)(_d.*)$/.exec(k); if(!m){ dst[k]=src[k]; return; }
-      const j=tr(+m[1]); if(j<0){ lost.push(nm+':'+k); return; } dst['w'+j+m[2]]=src[k]; });
+      const j=tr(+m[1]); if(j<0||('w'+j+m[2]) in dst){ lost.push(nm+':'+k); return; } dst['w'+j+m[2]]=src[k]; });
     out[nm]=dst;
   });
-  if(lost.length) return {ok:false,why:'rimuoverebbe settimane con dati ('+lost.length+' voci)'};
+  if(lost.length) return {ok:false,why:'la settimana tolta ha dati che si sovrapporrebbero ad altri log ('+lost.join(', ')+')'};
   let moved=0; stores.forEach(nm=>{ Object.keys(a[nm]||{}).forEach(k=>{ const m=/^w(\d+)/.exec(k); if(m&&tr(+m[1])!==+m[1]) moved++; }); a[nm]=out[nm]; });
+  a.planDrop=drop||undefined; if(!drop) delete a.planDrop;
   return {ok:true,moved};
 }
 function applyBulkCalendar(){
@@ -4611,7 +4621,7 @@ function importOneJSON(input){
       saveStore(store);
       input.value='';
       plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,raceDay:p.raceDay??6});
+        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6});
       zones=calcZones(p.goalMin||210);
       renderTopbar();
       renderTab();
