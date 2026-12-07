@@ -410,8 +410,8 @@ table.ptable tr:last-child td{border-bottom:none;}
 .athlete-menu-btn{display:flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:6px;
   border:1px solid var(--b1);background:var(--surf);color:var(--txt2);font-size:.8rem;cursor:pointer;transition:all .2s;}
 .athlete-menu-btn:hover{border-color:var(--b2);color:var(--txt);}
-.athlete-menu-drop{position:absolute;top:calc(100% + .4rem);right:0;background:var(--surf);
-  border:1px solid var(--b2);border-radius:8px;min-width:200px;overflow:hidden;z-index:200;
+.athlete-menu-drop{position:fixed;top:3.5rem;right:.5rem;max-width:calc(100vw - 1rem);max-height:calc(100vh - 4.5rem);max-height:calc(100dvh - 4.5rem);overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--surf);
+  border:1px solid var(--b2);border-radius:8px;min-width:220px;z-index:300;
   box-shadow:0 8px 24px rgba(0,0,0,.5);}
 .athlete-menu-drop.hidden{display:none;}
 .amenu-item{display:flex;align-items:center;gap:.6rem;padding:.65rem 1rem;font-size:.82rem;
@@ -955,7 +955,7 @@ function parseISODate(str){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(str||''); re
 // Each athlete profile carries its own plan kind; call this whenever the active athlete changes
 function setPlanContext(p){
   const rome=!!p&&p.planKind==='rome';
-  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?((p.planWeeks>=12&&p.planWeeks<=19)?p.planWeeks:15):14; PLAN_RACE=rome?'Roma':'Firenze'; PLAN_MAP=weekMapFor(PLAN_KIND,PLAN_N,p&&p.planDrop);
+  PLAN_KIND=rome?'rome':'florence'; PLAN_N=rome?((p.planWeeks>=8&&p.planWeeks<=19)?p.planWeeks:15):14; PLAN_RACE=rome?(p.raceName||'Roma'):'Firenze'; CUR_RACE_KM=rome?raceKmOf(p):42.195; PLAN_MAP=weekMapFor(PLAN_KIND,PLAN_N,p&&p.planDrop);
   START=(p&&parseISODate(p.startDate))||(rome?ROME_START:FLORENCE_START);
 }
 function phaseDefs(){
@@ -1115,7 +1115,7 @@ async function syncFromFirebase() {
           garaTestDay: p.garaTestDay ?? 6,
           dayTypes: p.dayTypes || {},
           planRules: p.planRules || {},
-          planKind: p.planKind, startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6
+          planKind: p.planKind, startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceKm:p.raceKm,raceDay:p.raceDay??6
         });
         zones = calcZones(p.goalMin || 210);
         applySessionEdits();
@@ -1194,7 +1194,7 @@ function romeLongKm(peak){
 }
 function romeRecovery(r,n){
   const pool=[
-    [{type:'easy',km:5,desc:'Recupero post maratona: 30–35\' molto facile, ritmo istintivo.',zone:'easy'},
+    [{type:'easy',km:5,desc:'Recupero dopo la gara di riferimento: 30–35\' molto facile, ritmo istintivo.',zone:'easy'},
      {type:'easy',km:6,desc:'Corsa rigenerante. Nessuna intensità.',zone:'easy'},
      {type:'easy',km:5,desc:'Facile, FC bassa. Se le gambe sono pesanti, accorcia.',zone:'easy'},
      {type:'easy',km:8,desc:'Uscita più lunga ma tranquilla, passo conversazione.',zone:'easy'},
@@ -1232,11 +1232,61 @@ function capSession(s,cap,phase){
 function raceDateObj(){ const p=store[activePid]||{}; if(p.planKind==='rome'){ const r=parseISODate((p.raceAt||'').slice(0,10)); if(r) return r; const d=new Date(START); d.setDate(d.getDate()+PLAN_N*7-1); return d; } return new Date(2026,10,29); }
 function raceDateShort(){ return raceDateObj().toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'}); }
 function raceDateLong(){ return raceDateObj().toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}); }
+// ── Gara universale: distanza, nome, equivalenze ──
+const RACE_PRESETS=[[5,'5 km'],[10,'10 km'],[15,'15 km'],[20,'20 km'],[21.0975,'Mezza maratona 21,1 km'],[30,'30 km'],[42.195,'Maratona 42,2 km']];
+let CUR_RACE_KM=42.195;
+function raceKmOf(p){ return (p&&+p.raceKm>0)?+p.raceKm:42.195; }
+function planKm(){ const p=store[activePid]; return PLAN_KIND==='rome'?raceKmOf(p):42.195; }
+function planTitle(){ const p=store[activePid]||{}; return PLAN_KIND==='rome'?(p.raceName||'Maratona di Roma'):'Maratona di Firenze'; }
+function fmtRaceKm(d){ return Math.abs(d-42.195)<.01?'42,2':Math.abs(d-21.0975)<.01?'21,1':String(Math.round(d*10)/10).replace('.',','); }
+function riegel(sec,d1,d2){ return sec*Math.pow(d2/d1,1.06); }
+function raceDefaultPeak(D){ const pts=[[5,12],[10,16],[15,19],[21.0975,24],[30,29],[42.195,34]]; if(D<=pts[0][0]) return pts[0][1]; for(let i=1;i<pts.length;i++){ if(D<=pts[i][0]){ const [a,b]=pts[i-1],[c,d]=pts[i]; return Math.round(b+(d-b)*(D-a)/(c-a)); } } return 34; }
+function isShortRace(p){ return !!p&&p.planKind==='rome'&&Math.abs(raceKmOf(p)-42.195)>.01; }
+function raceGoalOf(p){ return p.raceGoalSec||Math.round(riegel((p.goalMin||210)*60,42.195,raceKmOf(p))); }
+function fmtRaceT(sec){ sec=Math.round(sec); const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60; return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`; }
+function goalDisp(p){ return isShortRace(p)?fmtRaceT(raceGoalOf(p)):fmtGoal((p&&p.goalMin)||210); }
+function goalStepSec(p){ const D=raceKmOf(p); return D<=10?15:D<=21.1?30:60; }
+function setRaceGoal(sec){
+  const p=store[activePid]; if(!p) return;
+  const D=raceKmOf(p); sec=Math.max(D*150,Math.min(D*720,Math.round(sec)));
+  p.raceGoalSec=sec;
+  const gm=Math.min(360,Math.max(150,Math.round(riegel(sec,D,42.195)/60)));
+  updateGoal(gm);
+}
+function pickRaceGoal(){ const t=parseHMS((document.getElementById('goalIn')||{}).value||''); if(!t){ showToast('Tempo non valido (es. 46:30 o 1:36:00)',true); return; } setRaceGoal(t); const pk=document.getElementById('goalPicker'); if(pk) pk.classList.add('hidden'); }
+// Intervallo di date di un piano (ISO yyyy-mm-dd) e sovrapposizioni tra i piani dello stesso atleta
+function planRangeOf(p){
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(p.planKind==='rome'){
+    const st=(p.startDate||'2026-11-30'), n=(p.planWeeks>=8&&p.planWeeks<=19)?p.planWeeks:15;
+    let en=(p.raceAt||'').slice(0,10); if(!en){ const d=parseISODate(st); d.setDate(d.getDate()+n*7-1); en=iso(d); }
+    return [st,en];
+  }
+  const st=p.startDate||'2026-08-24', d=parseISODate(st); d.setDate(d.getDate()+14*7-1); return [st,iso(d)];
+}
+function planOverlaps(range,key,exceptPid){
+  const out=[]; const [a1,b1]=range;
+  Object.entries(store).filter(([id,q])=>q&&q.name&&!Array.isArray(q)&&id!==exceptPid&&id!=='__draft'&&athKey(q)===key).forEach(([id,q])=>{
+    const [a2,b2]=planRangeOf(q); const lo=a1>a2?a1:a2, hi=b1<b2?b1:b2;
+    if(lo<=hi){ const days=Math.round((parseISODate(hi)-parseISODate(lo))/864e5)+1; out.push({id,label:athLabel(q),from:lo,to:hi,days}); }
+  });
+  return out;
+}
+const fmtIT=iso=>iso.split('-').reverse().join('/');
+function overlapText(list){ return list.map(o=>`${o.label} (${fmtIT(o.from)}–${fmtIT(o.to)}, ${o.days} giorni)`).join(', '); }
+function renderOverlapAlert(){
+  const p=store[activePid]; if(!p) return '';
+  const ov=planOverlaps(planRangeOf(p),athKey(p),activePid); if(!ov.length) return '';
+  return `<div class="adh-chart" style="margin-bottom:1rem;border-color:#f59e0b66;background:#f59e0b12"><div style="font-size:.82rem;font-weight:700;color:#f59e0b">⚠ Piani sovrapposti</div><div style="font-size:.76rem;color:var(--txt2);line-height:1.6">Questo piano (${athLabel(p)}) si sovrappone ad altri piani di ${athKey(p)}: ${overlapText(ov)}. Nei giorni in comune gli allenamenti si sommano: controlla di non caricare due piani insieme.</div></div>`;
+}
+function raceDropOrder(D){ return D<30?[4,6,11,3,2,10,7,1,0]:[4,6,3,2,7,1,0]; }
+function raceKmScale(D){ return Math.min(1,0.6+0.4*raceDefaultPeak(D)/34); }
+function raceDefaultWeeks(D){ return D<=10?10:D<=21.1?12:D<=30?14:16; }
 function weekMapFor(kind,N,drop){
   const base=kind==='rome'?15:14, map=Array.from({length:base},(_,i)=>i);
   if(kind!=='rome'||!N||N===base) return map;
   if(N>base){ for(let e=0;e<N-base;e++){ const i=map.lastIndexOf(7); map.splice(i+1,0,7); } }
-  else { const order=(drop&&drop.length?drop:[4,6,3,2,7]); for(const r of order){ if(map.length<=N) break; const i=map.indexOf(r); if(i>=0) map.splice(i,1); } }
+  else { const order=(drop&&drop.length?drop:[4,6,3,2,7,1,0]); for(const r of order){ if(map.length<=N) break; const i=map.indexOf(r); if(i>=0) map.splice(i,1); } }
   return map;
 }
 function planWeeksFromRace(startISO,raceISO){
@@ -1244,8 +1294,9 @@ function planWeeksFromRace(startISO,raceISO){
   return Math.floor((b-a)/864e5/7)+1;
 }
 function buildPlan(cfg){
-  const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null,planWeeks=null}=cfg;
-  const rome=planKind==='rome', N=(rome&&planWeeks>=12&&planWeeks<=19)?planWeeks:(rome?15:14), WM=weekMapFor(rome?'rome':'florence',N,cfg.planDrop);
+  const {profileKey,goalMin,runDays,crossDay,garaTestWeek,garaTestDay=6,raceDay=6,dayTypes={},planRules={},planKind='florence',startDate=null,planWeeks=null,raceKm=null}=cfg;
+  CUR_RACE_KM=(planKind==='rome'&&+raceKm>0)?+raceKm:42.195;
+  const rome=planKind==='rome', N=(rome&&planWeeks>=8&&planWeeks<=19)?planWeeks:(rome?15:14), WM=weekMapFor(rome?'rome':'florence',N,cfg.planDrop);
   const start=parseISODate(startDate)||(rome?ROME_START:FLORENCE_START);
   const _pr=planRules;
   const prof=PROFILES_DEF[profileKey];
@@ -1291,7 +1342,7 @@ function assignSessions(wi,n,longKm,phase,isRest,isPeak,isGara,isRace,z,specialI
     {type:'easy',km:8,  desc:`Corsa rilassata. Visualizza il percorso di ${PLAN_RACE}.`,zone:'easy'},
     {type:'rep', km:7,  desc:'20\' facile + 3×200m al ritmo gara + def.',zone:'rep'},
     {type:'easy',km:5,  desc:'20\' sciolta + 4 allunghi. Riposa sabato.',zone:'easy'},
-    {type:'race',km:42.195,desc:'Parti 5–8" lento nei primi 5 km. Dal km 30 dai tutto!',zone:'race'},
+    {type:'race',km:CUR_RACE_KM,desc:CUR_RACE_KM>=40?'Parti 5–8" lento nei primi 5 km. Dal km 30 dai tutto!':(CUR_RACE_KM>=20?'Parti controllato nei primi 3 km, poi mantieni il ritmo gara. Negli ultimi 5 km dai tutto!':'Parti sul ritmo gara senza eccedere nel primo km. Negli ultimi 2 km dai tutto!'),zone:'race'},
     {type:'easy',km:10, desc:'Recupero post gara.',zone:'easy'},
     {type:'rep', km:8,  desc:'Attivazione leggera.',zone:'rep'},
     ];
@@ -1368,7 +1419,7 @@ let wizStep=0, wizCfg={name:'',profileKey:'intermediate',goalMin:210,runDays:[0,
 
 // ── Atleta con più maratone: i piani dello stesso atleta (es. "Mario" e "Mario · Roma") sono raggruppati ──
 function athKey(p){ return (p.groupId||String(p.name||'').split(' · ')[0]).trim(); }
-function athLabel(p){ return p.planKind==='rome'?'Roma 2027':(p.raceLabel||'Firenze 2026'); }
+function athLabel(p){ if(p.planKind==='rome'){ const y=(p.raceAt||'2027').slice(0,4); const nm=(p.raceName||'Roma').replace(/^Maratona di /i,''); return nm+' '+y; } return p.raceLabel||'Firenze 2026'; }
 function athGroups(){
   const g={};
   Object.entries(store).filter(([,p])=>p&&p.name&&!Array.isArray(p)).forEach(([pid,p])=>{ (g[athKey(p)]=g[athKey(p)]||[]).push([pid,p]); });
@@ -1387,7 +1438,7 @@ function coachMetrics(pid){
   const sv={a:activePid,pl:plan,z:zones,S:START,K:PLAN_KIND,N:PLAN_N,R:PLAN_RACE};
   try{
     activePid=pid; setPlanContext(p);
-    plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6});
+    plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceKm:p.raceKm,raceDay:p.raceDay??6});
     zones=calcZones(p.goalMin||210); applySessionEdits();
     const N=plan.length, todayIdx=Math.floor((Date.now()-START.getTime())/864e5), lg=p.log||{};
     const wkPlan=new Array(N).fill(0), wkDone=new Array(N).fill(0);
@@ -1441,10 +1492,10 @@ function coachMetrics(pid){
     let result=null;
     if(finished){
       let raceSec=null;
-      plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='race') return; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ const tt=parseAnyTime(l.time), ps=parsePaceToSec(l.pace); if(tt>0&&num(l.km)>=40) raceSec=Math.round(tt); else if(ps) raceSec=Math.round(ps*42.195); } }));
-      if(raceSec==null){ const fs=florenceStats(p).raceSec; if(fs) raceSec=fs; }
+      plan.forEach((w,wi)=>w.sessions.forEach(x=>{ if(x.type!=='race') return; const l=lg['w'+wi+'_d'+x.day]; if(l&&l.completed){ const tt=parseAnyTime(l.time), ps=parsePaceToSec(l.pace); const rk=raceKmOf(p); if(tt>0&&num(l.km)>=rk*.95) raceSec=Math.round(tt); else if(ps) raceSec=Math.round(ps*rk); } }));
+      if(raceSec==null&&p.planKind!=='rome'){ const fs=florenceStats(p).raceSec; if(fs) raceSec=fs; }
       if(raceSec==null) result={status:'nd'};
-      else { const d=raceSec-goalSec; result={sec:raceSec,delta:d,status:d<=0?'hit':d<=goalSec*0.01?'near':'miss'}; }
+      else { const gR=(p.planKind==='rome'&&p.raceGoalSec)?p.raceGoalSec:goalSec, d=raceSec-gR; result={sec:raceSec,delta:d,status:d<=0?'hit':d<=gR*0.01?'near':'miss'}; }
     }
     const daysSince=lastDate?Math.floor((now-lastDate.getTime())/864e5):null;
     const issues=(()=>{ try{ return findLogIssues(p).length; }catch(e){ return 0; } })();
@@ -1457,7 +1508,7 @@ function coachMetrics(pid){
     }
     if(issues) alerts.push(issues+' log da controllare');
     if(est&&est>goalSec*1.03&&Object.keys(lg).length>=1) alerts.push('stima oltre obiettivo');
-    return {pid,result,name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,kmOff,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
+    return {pid,result,rk:raceKmOf(p),goalR:(isShortRace(p)?raceGoalOf(p):goalSec),name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,kmOff,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
   } finally { activePid=sv.a; plan=sv.pl; zones=sv.z; START=sv.S; PLAN_KIND=sv.K; PLAN_N=sv.N; PLAN_RACE=sv.R; }
 }
 function coachRows(){
@@ -1683,12 +1734,12 @@ function renderCoach(){
   const rowsHtml=R.map(r=>`<tr onclick="coachOpenAthlete('${r.pid}')" style="cursor:pointer">
     <td><b>${r.name}</b><div style="font-size:.68rem;color:var(--txt3)">${r.label}</div></td>
     <td>${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</td>
-    <td>${T_(r.goalSec)}</td>
+    <td>${isShortRace({planKind:'rome',raceKm:r.rk})?fmtRaceT(r.goalR):T_(r.goalSec)}</td>
     <td style="color:${r.adh==null?'':r.adh>=85?'#22c55e':r.adh>=70?'#f59e0b':'#ef4444'}">${r.adh==null?'—':r.adh+'%'}</td>
     <td>${Math.round(r.wkDone[r.wi]||0)} / ${Math.round(r.wkPlan[r.wi]||0)}</td>
     <td>${Math.round(r.km7)}</td>
     <td>${r.daysSince==null?'—':r.daysSince+' gg fa'}</td>
-    <td>${r.est&&r.nLog>=1?T_(r.est):'—'}</td>
+    <td>${r.est&&r.nLog>=1?(Math.abs(r.rk-42.195)>.01?fmtRaceT(riegel(r.est,42.195,r.rk)):T_(r.est)):'—'}</td>
     <td>${r.result?coachResultHtml(r,true)+' ':''}${r.alerts.length?`<span style="color:#f59e0b">● ${r.alerts.join(' · ')}</span>`:'<span style="color:#22c55e">● ok</span>'}</td></tr>`).join('');
   el('scr-coach').innerHTML=`
     <div class="coach-wrap">
@@ -1755,7 +1806,7 @@ function renderProfiles(){
         const [pid,p]=g.members[g.members.length-1];
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
         const allS=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6})
+          runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceKm:p.raceKm,raceDay:p.raceDay??6})
           .flatMap(w=>w.sessions).filter(s=>s.type!=='rest');
         const done=Object.keys(p.log||{}).length;
         const pct=allS.length?Math.round(done/allS.length*100):0;
@@ -1765,15 +1816,16 @@ function renderProfiles(){
           <button style="all:unset;cursor:pointer;display:block;width:100%;text-align:center" onclick="selectProfile('${pid}')">
           <div class="avatar">${pd.icon}</div>
           <div class="pname">${g.key}</div>
-          <div class="pgoal">${fmtGoal(p.goalMin||210)} · ${athLabel(p)}</div>
+          <div class="pgoal">${g.members.length>1?g.members.map(([,q])=>athLabel(q)+' '+goalDisp(q)).join(' · '):goalDisp(p)+' · '+athLabel(p)}</div>
           <div>${buildRing(pct,22,3,pd.color,pct+'%')}</div></button>
           ${g.members.length>1?`<div style="display:flex;gap:.3rem;justify-content:center;flex-wrap:wrap;margin-top:.5rem">${g.members.map(([i,q])=>`<button class="pab-btn" style="padding:.15rem .5rem;font-size:.68rem" onclick="selectProfile('${i}')">${athLabel(q)}</button>`).join('')}</div>`:''}
+          ${(()=>{ const seen=[]; g.members.forEach(([i,q])=>{ planOverlaps(planRangeOf(q),athKey(q),i).forEach(o=>{ if(!seen.some(x=>x.includes(i)&&x.includes(o.id))) seen.push([i,o.id]); }); }); return seen.length?`<div style="margin-top:.4rem;font-size:.68rem;color:#f59e0b">⚠ ${seen.length} sovrapposizion${seen.length>1?'i':'e'} tra i piani</div>`:''; })()}
           ${nMiss?`<div style="margin-top:.4rem;font-size:.68rem;color:#f59e0b">⚠ ${nMiss} log da controllare</div>`:''}
         </div>`;
       }).join('')}
-      <button class="new-card fade" onclick="startWizard()">
+      <button class="new-card fade" onclick="openNewPlan()">
         <div style="font-size:1.8rem">＋</div>
-        <div style="font-size:.88rem;font-weight:600">Nuovo atleta</div>
+        <div style="font-size:.88rem;font-weight:600">Crea nuovo piano</div>
       </button>
     </div>
     <div class="profile-actions-bar">
@@ -1808,6 +1860,7 @@ function buildRing(pct,r,stroke,color,label){
 // WIZARD
 // ═══════════════════════════════════════════════════════════════
 function startWizard(){
+  hide('scr-plan'); hide('scr-coach'); try{ closeModal(); }catch(e){}
   setPlanContext(null);
   wizStep=0;
   wizCfg={name:'',profileKey:'intermediate',goalMin:210,runDays:[0,2,4,6],crossDay:1,garaTestWeek:8,garaTestDay:6,dayTypes:{0:'easy',2:'medio',4:'lungo',6:'rep'},planRules:{longKm:[20,21,24,17,26,28,30,16,21,35,23,17,10,5],kmEasy:10,kmMedio:14,kmRep:13}};
@@ -1999,7 +2052,7 @@ function wizFinish(){
     hide('scr-wizard');
     activePid=pid;
     plan=buildPlan({profileKey:store[pid].profileKey||'intermediate',goalMin:store[pid].goalMin||210,
-      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate,planWeeks:store[pid].planWeeks,planDrop:store[pid].planDrop,raceDay:store[pid].raceDay??6});
+      runDays:store[pid].runDays||[0,2,4,6],crossDay:store[pid].crossDay??1,garaTestWeek:store[pid].garaTestWeek??8,garaTestDay:store[pid].garaTestDay??6,dayTypes:store[pid].dayTypes||{},planRules:store[pid].planRules||{},planKind:store[pid].planKind,startDate:store[pid].startDate,planWeeks:store[pid].planWeeks,planDrop:store[pid].planDrop,raceKm:store[pid].raceKm,raceDay:store[pid].raceDay??6});
     zones=calcZones(store[pid].goalMin||210);
     applySessionEdits();
     show('scr-plan');
@@ -2116,7 +2169,7 @@ function overlayEdits(pl, edits){
 function basePlanFor(p){
   return normalizeRepKm(buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
     runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,
-    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6}));
+    garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceKm:p.raceKm,raceDay:p.raceDay??6}));
 }
 function effectivePlan(p, edits, mode){
   edits = edits || {};
@@ -2324,7 +2377,7 @@ function selectProfile(pid){
   const p=store[pid];
   setPlanContext(p);
   plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6});
+    runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceKm:p.raceKm,raceDay:p.raceDay??6});
   zones=calcZones(p.goalMin||210);
   applySessionEdits();
   expandedWeek=currentWeekIdx();
@@ -2348,11 +2401,11 @@ function renderAthleteSidebar(){
         const pd=PROFILES_DEF[p.profileKey||'intermediate']||PROFILES_DEF.intermediate;
         return `<button class="athlete-switch-btn ${act?'active':''}" onclick="selectProfile('${pid}')" ondblclick="openAthleteEditor('${pid}')" title="Doppio clic per modificare il piano">
           <span class="athlete-switch-icon">${pd.icon}</span>
-          <span><span class="athlete-switch-name">${g.key}</span><span class="athlete-switch-goal">${fmtGoal(p.goalMin||210)}${g.members.length>1?' · '+g.members.length+' maratone':''}</span></span>
+          <span><span class="athlete-switch-name">${g.key}</span><span class="athlete-switch-goal">${g.members.length>1?g.members.map(([,q])=>athLabel(q).split(' ')[0]+' '+goalDisp(q)).join(' · '):goalDisp(p)}</span></span>
         </button>`;
       }).join('')}
     </div>
-    <button class="athlete-add-btn" onclick="startWizard()">＋ Nuovo atleta</button>`;
+    <button class="athlete-add-btn" onclick="openNewPlan()">＋ Crea nuovo piano</button>`;
 }
 
 function openAthleteEditor(pid){
@@ -2375,11 +2428,11 @@ function renderTopbar(){
     <button class="back-btn" onclick="renderProfiles()">←</button>
     <span class="profile-badge">${pd.icon} ${athKey(p)}</span>${athPlanSwitch()}
     <div class="goal-ctrl-wrap">
-      <button class="goal-step-btn" onclick="stepGoal(-5)" title="- 5 min">−</button>
-      <button class="goal-val-btn" id="topGoal" onclick="toggleGoalPicker()">${fmtGoal(p.goalMin||210)}</button>
-      <button class="goal-step-btn" onclick="stepGoal(+5)" title="+ 5 min">+</button>
+      <button class="goal-step-btn" onclick="stepGoal(-5)" title="${isShortRace(p)?'− '+goalStepSec(p)+' s':'- 5 min'}">−</button>
+      <button class="goal-val-btn" id="topGoal" onclick="toggleGoalPicker()" title="${isShortRace(p)?'Obiettivo '+(p.raceName||'gara')+' · '+fmtRaceKm(raceKmOf(p))+' km':'Obiettivo maratona'}">${goalDisp(p)}</button>
+      <button class="goal-step-btn" onclick="stepGoal(+5)" title="${isShortRace(p)?'+ '+goalStepSec(p)+' s':'+ 5 min'}">+</button>
       <div class="goal-picker hidden" id="goalPicker">
-        ${TARGET_PRESETS.map(t=>`<button class="goal-preset-btn" onclick="pickGoal(${t.m})">${t.l}</button>`).join('')}
+        ${isShortRace(p)?`<div style="padding:.5rem;display:flex;gap:.4rem;align-items:center"><input class="text-input" id="goalIn" style="width:6.5rem" value="${fmtRaceT(raceGoalOf(p))}" placeholder="46:30"><button class="modal-btn save" style="padding:.3rem .7rem" onclick="pickRaceGoal()">Imposta</button></div><div style="font-size:.66rem;color:var(--txt3);padding:0 .6rem .5rem">Obiettivo ${fmtRaceKm(raceKmOf(p))} km · ritmo ${fmtPace(Math.round(raceGoalOf(p)/raceKmOf(p)))}/km</div>`:TARGET_PRESETS.map(t=>`<button class="goal-preset-btn" onclick="pickGoal(${t.m})">${t.l}</button>`).join('')}
       </div>
     </div>
     <div class="zone-chips" id="zoneChips">${chips}</div>
@@ -2388,12 +2441,12 @@ function renderTopbar(){
     <button id="theme-toggle" onclick="toggleTheme()" title="Cambia tema" style="background:none;border:1px solid var(--b1);border-radius:6px;padding:.3rem .5rem;font-size:.9rem;color:var(--txt2);cursor:pointer;flex-shrink:0;transition:all .2s;">🌙</button>
     <button class="athlete-menu-btn" onclick="openCoach(true)" title="Dashboard coach: monitoraggio di tutti gli atleti">📊 Dashboard</button>
     <div class="athlete-menu" id="athleteMenu">
-      <button class="athlete-menu-btn" onclick="toggleAthleteMenu()">⚙ Atleta ▾</button>
+      <button class="athlete-menu-btn" onclick="toggleAthleteMenu()">⚙ Impostazioni ▾</button>
       <div class="athlete-menu-drop hidden" id="athleteMenuDrop">
         <button class="amenu-item" onclick="openPlanEditor()">🗓 Modifica Piano</button>
         <button class="amenu-item" onclick="editAthleteSettings();closeAthleteMenu()">✏️ Modifica impostazioni</button>
         <button class="amenu-item" onclick="openCalibration();closeAthleteMenu()">🎯 Calibrazione livello</button>
-        <button class="amenu-item" onclick="openRomaPlan();closeAthleteMenu()">🏛 Crea piano Roma (dopo Firenze)</button>
+        <button class="amenu-item" onclick="openRomaPlan();closeAthleteMenu()">🏁 Crea piano gara (qualsiasi distanza)</button>
           <button class="amenu-item" onclick="duplicateActiveProfile();closeAthleteMenu()">📄 Duplica piano su nuovo atleta</button>
         <button class="amenu-item" onclick="openBulkCalendar();closeAthleteMenu()">👥 Calendario per più atleti</button>
         <button class="amenu-item" onclick="archSaveOpen();closeAthleteMenu()">📚 Archivia maratona corsa</button>
@@ -2412,6 +2465,7 @@ function renderTopbar(){
 
 function stepGoal(delta){
   const p=store[activePid];
+  if(isShortRace(p)){ setRaceGoal(raceGoalOf(p)+Math.sign(delta)*goalStepSec(p)); return; }
   const current=p.goalMin||210;
   const next=Math.min(360,Math.max(150,current+delta));
   updateGoal(next);
@@ -2456,7 +2510,7 @@ function updateGoal(v){
   saveStore(store);
   zones=calcZones(g);
   try{ applySessionEdits(); renderTab(); }catch(e){}
-  const tg=el('topGoal'); if(tg) tg.textContent=fmtGoal(g);
+  const tg=el('topGoal'); if(tg) tg.textContent=goalDisp(store[activePid]);
   // Update zone chips
   const zz=zones;
   const chipsEl=el('zoneChips');
@@ -2846,7 +2900,7 @@ function renderPlan(){
   const cont=el('planWeeks');
   const phases=phaseDefs();
   const totalKm=getPlanTotalKm();
-  cont.innerHTML=renderRomaInfo()+renderBalanceCard()+renderKmAlert()+renderAdaptPanel()+`<div class="plan-total-bar"><span class="plan-total-label">Km totali pianificati</span><strong class="plan-total-value">${formatPlanKm(totalKm)} km</strong></div>`+renderWeeklyLoadChart()+planViewToggle()+((window._planView==='curve')?renderCurveView():(window._planView==='garmin')?renderStepView():phases.map(ph=>`
+  cont.innerHTML=renderOverlapAlert()+renderRomaInfo()+renderBalanceCard()+renderKmAlert()+renderAdaptPanel()+`<div class="plan-total-bar"><span class="plan-total-label">Km totali pianificati</span><strong class="plan-total-value">${formatPlanKm(totalKm)} km</strong></div>`+renderWeeklyLoadChart()+planViewToggle()+((window._planView==='curve')?renderCurveView():(window._planView==='garmin')?renderStepView():phases.map(ph=>`
     <div class="phase-hdr">
       <span class="phase-badge">${ph.badge}</span>
       <span class="phase-name">${ph.name}</span>
@@ -3133,7 +3187,7 @@ function archSaveOpen(){
   const rome=p.planKind==='rome';
   const sec=(p.refRace&&p.refRace.sec)||st.raceSec||(p.roma&&p.roma.florenceSec)||0;
   const t30=(p.refRace&&p.refRace.t30)||(p.roma&&p.roma.t30)||0;
-  const nm=rome?'Maratona di Roma 2027':'Maratona di Firenze 2026', dt=rome?'2027-03-14':'2026-11-29';
+  const nm=rome?((p.raceName||'Maratona di Roma')+' '+(p.raceAt||'2027').slice(0,4)):'Maratona di Firenze 2026', dt=rome?((p.raceAt||'2027-03-14').slice(0,10)):'2026-11-29';
   const inp=(id,l,v,ph,ty)=>`<div><label class="field-label">${l}</label><input class="text-input" id="${id}" ${ty?`type="${ty}"`:''} value="${v}" placeholder="${ph||''}"></div>`;
   el('modalBox').innerHTML=`
     <div class="modal-header"><div><div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">📚 Archivia maratona corsa</div>
@@ -3180,9 +3234,10 @@ function archOpen(pickMode){
 function archDel(id){ const e=store._archive&&store._archive[id]; if(!e||!confirm('Eliminare "'+e.name+'" dall\'archivio condiviso?')) return; delete store._archive[id]; saveStore(store); archOpen(); }
 function archUse(id){
   const e=store._archive&&store._archive[id], p=store[activePid]; if(!e||!p) return;
-  if(p.planKind==='rome'){ showToast('Apri un atleta con un piano non Roma',true); return; }
-  openRomaPlan();
-  const t=el('rmTime'); if(!t) return; t.value=fmtHMS(e.sec); const t3=el('rmT30'); if(t3) t3.value=e.t30?fmtHMS(e.t30):'';
+  if(!document.getElementById('rmTime')) openRomaPlan();      // se la procedura è già aperta, non ripartire da capo
+  const t=el('rmTime'); if(!t) return;
+  const rk=el('rmRefKm'); if(rk) rk.value='42.195';
+  t.value=fmtHMS(e.sec); const t3=el('rmT30'); if(t3) t3.value=e.t30?fmtHMS(e.t30):'';
   romaCalc(); showToast('Dati caricati da: '+e.name);
 }
 
@@ -3204,7 +3259,7 @@ function openBulkCalendar(){
     <div class="form-grid" style="margin-bottom:.8rem">
       <div><label class="field-label">Settimana mezza test (n°)</label><input class="text-input" id="bkTestW" type="text" inputmode="numeric" placeholder="non cambiare"></div>
       <div><label class="field-label">Data inizio piano</label><input class="text-input" id="bkStart" type="date"></div>
-      <div><label class="field-label">Data della maratona <span style="text-transform:none;color:var(--txt3)">(piano Roma: si allunga/accorcia)</span></label><input class="text-input" id="bkRace" type="date" value="${(ref.raceAt||'').slice(0,10)}"></div>
+      <div><label class="field-label">Data della gara <span style="text-transform:none;color:var(--txt3)">(piani gara: si allunga/accorcia, 8–19 sett.)</span></label><input class="text-input" id="bkRace" type="date" value="${(ref.raceAt||'').slice(0,10)}"></div>
       <div><label class="field-label">Km massimi lun–ven <span style="text-transform:none;color:var(--txt3)">(no lungo/gare · 0 = nessun limite)</span></label><input class="text-input" id="bkCap" type="text" inputmode="numeric" placeholder="non cambiare" value=""></div>
       <div><label class="field-label">Lungo di picco (km)</label><input class="text-input" id="bkPeak" type="text" inputmode="numeric" placeholder="non cambiare"></div>
     </div>
@@ -3279,7 +3334,7 @@ function remapPlanWeeks(a,N1,N2){
   let drop=null;
   if(N2<15){
     const used=new Set(Object.keys(a.sessionEdits||{}).map(k=>/^w(\d+)_/.exec(k)).filter(Boolean).map(mm=>m1[+mm[1]]));
-    const c=[4,6,3,2,7,1]; drop=c.filter(t=>!used.has(t)).concat(c.filter(t=>used.has(t)));
+    const c=raceDropOrder(raceKmOf(a)); drop=c.filter(t=>!used.has(t)).concat(c.filter(t=>used.has(t)));
   }
   const m2=weekMapFor('rome',N2,drop);
   const occ=(m,wi)=>{ let k=0; for(let i=0;i<wi;i++) if(m[i]===m[wi]) k++; return k; };
@@ -3338,17 +3393,17 @@ function applyBulkCalendar(){
       const old=a.startDate||(a.planKind==='rome'?'2026-11-30':null);
       if(a.planKind==='rome'&&!raceIn){
         // la data gara resta ferma: cambia solo la lunghezza del piano
-        const rd=(a.raceAt||'2027-03-14').slice(0,10), N2=planWeeksFromRace(start,rd), N1=(a.planWeeks>=12&&a.planWeeks<=19)?a.planWeeks:15;
-        if(N2&&N2>=12&&N2<=19){ const r=remapPlanWeeks(a,N1,N2); if(r.ok){ a.planWeeks=N2; notes.push(N2+' settimane (gara invariata)'); } else { notes.push('inizio NON applicato: '+r.why); return report.push(a.name+': '+notes.join(', ')); } }
-        else { notes.push('inizio NON applicato: servono 12–19 settimane fino alla gara'); return report.push(a.name+': '+notes.join(', ')); }
+        const rd=(a.raceAt||'2027-03-14').slice(0,10), N2=planWeeksFromRace(start,rd), N1=(a.planWeeks>=8&&a.planWeeks<=19)?a.planWeeks:15;
+        if(N2&&N2>=8&&N2<=19){ const r=remapPlanWeeks(a,N1,N2); if(r.ok){ a.planWeeks=N2; notes.push(N2+' settimane (gara invariata)'); } else { notes.push('inizio NON applicato: '+r.why); return report.push(a.name+': '+notes.join(', ')); } }
+        else { notes.push('inizio NON applicato: servono 8–19 settimane fino alla gara'); return report.push(a.name+': '+notes.join(', ')); }
       } else if(a.raceAt&&old&&a.planKind!=='rome'){ const d=(new Date(start)-new Date(old))/864e5; const r=new Date(a.raceAt); r.setDate(r.getDate()+Math.round(d)); a.raceAt=r.toISOString().slice(0,16); }
       a.startDate=start; notes.push('inizio '+start.split('-').reverse().join('/'));
     }
     if(raceIn){
       if(a.planKind!=='rome'){ if(raceChanged) notes.push('data gara ignorata (piano non Roma)'); }
       else if((a.raceAt||'').slice(0,10)!==raceIn){
-        const st=a.startDate||'2026-11-30', N2=planWeeksFromRace(st,raceIn), N1=(a.planWeeks>=12&&a.planWeeks<=19)?a.planWeeks:15;
-        if(!N2||N2<12||N2>19){ notes.push('data gara fuori intervallo (servono 12–19 settimane dall\'inizio piano)'); }
+        const st=a.startDate||'2026-11-30', N2=planWeeksFromRace(st,raceIn), N1=(a.planWeeks>=8&&a.planWeeks<=19)?a.planWeeks:15;
+        if(!N2||N2<8||N2>19){ notes.push('data gara fuori intervallo (servono 8–19 settimane dall\'inizio piano)'); }
         else {
           const r=remapPlanWeeks(a,N1,N2);
           if(!r.ok){ notes.push('data gara NON applicata: '+r.why); }
@@ -3370,6 +3425,7 @@ function applyBulkCalendar(){
     if(vars.some(Boolean)){
       const n=applyTemplateVariants(a,id,{rep:vars}); nEdits+=n; notes.push(n+' ripetute');
     }
+    { const ov=planOverlaps(planRangeOf(a),athKey(a),id); if(ov.length) notes.push('⚠ sovrapposto a '+overlapText(ov)); }
     report.push(a.name+': '+notes.join(', '));
   });
   activePid=prevPid; saveStore(store); closeModal();
@@ -3394,7 +3450,7 @@ function florenceLogCheck(p){
   rows.sort((a,b)=>b.km-a.km);
   if(!race) warns.push('Nessun log della gara (≥40 km): inserisci il tempo a mano.');
   else{
-    if(race.km<41.5||race.km>43) warns.push(`Il log della gara ha ${race.km} km (attesi ≈42,2): il tempo è calcolato come ritmo × 42,195.`);
+    { const rk=raceKmOf(p); if(race.km<rk*.985||race.km>rk*1.02) warns.push(`Il log della gara ha ${race.km} km (attesi ≈${fmtRaceKm(rk)}): il tempo è calcolato come ritmo × ${rk}.`); }
     if(!parsePaceToSec(race.l.pace)) warns.push('Il log della gara non ha il ritmo medio: tempo non ricavabile.');
     if(!race.l.hr) warns.push('Il log della gara non ha la FC media.');
   }
@@ -3473,8 +3529,11 @@ const ROME_TEMPLATES=[
   pros:'Costruisce resistenza aerobica per chi regge già 60+ km a settimana.',cons:'Solo per atleti con una base già alta: altrimenti aumenta il rischio di sovraccarico.'}
 ];
 function romeTplLongs(t,peak){
-  const f=(peak||32)/32;
-  return t.long.map((v,i)=>(i>=2&&i<=12)?Math.max(8,Math.round(v*f)):v).map((v,i)=>i===9?(peak||32):v);
+  const f=(peak||32)/32, fl=Math.min(1,f), floor=Math.max(5,Math.round(8*fl));
+  return t.long.map((v,i)=>{
+    if(i>=2&&i<=12) return Math.max(floor,Math.round(v*f));
+    if(i<2||i===13) return fl<1?Math.max(4,Math.round(v*fl)):v;
+    return v; }).map((v,i)=>i===9?(peak||32):v);
 }
 function romaDiagnosis(p,st,v){
   const out={items:[],sev:0,causes:[],fade:v?v.fade:null};
@@ -3516,14 +3575,18 @@ function romePreview(tpl){
   const p=store[activePid], t=ROME_TEMPLATES[tpl]; if(!p||!t) return null;
   const dd=(typeof rmReadDays==='function'&&el('rmD0'))?rmReadDays():{err:1};
   const rd=dd.err?(p.runDays||[0,2,4,6]):dd.runDays;
-  const peak=Math.max(20,Math.min(45,Math.round(num(el('rmPeak')?.value)||34)));
-  const saved={k:PLAN_KIND,n:PLAN_N,r:PLAN_RACE,s:START};
-  setPlanContext({planKind:'rome',startDate:'2026-11-30'});
+  const ri=(el('rmKm')&&el('rmStart'))?rmRaceInfo():{D:42.195,st:'2026-11-30',N:15};
+  const D=ri.D>0?ri.D:42.195, N=(ri.N>=8&&ri.N<=19)?ri.N:15, st=ri.st||'2026-11-30';
+  const peak=Math.max(8,Math.min(45,Math.round(num(el('rmPeak')?.value)||raceDefaultPeak(D))));
+  const gk=raceKmScale(D), sc=(x,mn)=>Math.max(mn,Math.round(x*gk)), rules={...t.rules}; rules.kmEasy=sc(rules.kmEasy,6); rules.kmMedio=sc(rules.kmMedio,8); rules.kmRep=sc(rules.kmRep,8);
+  const saved={k:PLAN_KIND,n:PLAN_N,r:PLAN_RACE,s:START,m:PLAN_MAP,c:CUR_RACE_KM};
+  const pdrop=N<15?raceDropOrder(D):undefined;
+  setPlanContext({planKind:'rome',startDate:st,planWeeks:N,raceKm:D,planDrop:pdrop});
   let pl; try{
     pl=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,runDays:rd,crossDay:dd.err?1:dd.crossDay,
-      garaTestWeek:11,garaTestDay:dd.err?rd[rd.length-1]:dd.longDay,dayTypes:dd.err?(p.dayTypes||{}):dd.dayTypes,
-      planRules:{longKm:romeTplLongs(t,peak),...t.rules,capWeek:romaCap()},planKind:'rome',startDate:'2026-11-30'});
-  }finally{ PLAN_KIND=saved.k;PLAN_N=saved.n;PLAN_RACE=saved.r;START=saved.s; }
+      garaTestWeek:D>=30?11:-1,garaTestDay:dd.err?rd[rd.length-1]:dd.longDay,dayTypes:dd.err?(p.dayTypes||{}):dd.dayTypes,
+      planRules:{longKm:romeTplLongs(t,peak),...rules,capWeek:romaCap()},planKind:'rome',startDate:st,planWeeks:N,raceKm:D,planDrop:pdrop});
+  }finally{ PLAN_KIND=saved.k;PLAN_N=saved.n;PLAN_RACE=saved.r;START=saved.s;PLAN_MAP=saved.m;CUR_RACE_KM=saved.c; }
   const vol=pl.map(w=>w.sessions.reduce((a,x)=>a+(x.type==='race'?0:(x.km||0)),0));
   return {vol,long:longsOfPlan(pl),total:vol.reduce((a,b)=>a+b,0),pl};
 }
@@ -3547,58 +3610,76 @@ function romaTplHtml(){
 }
 function romaPickTpl(i){ window._romaTpl=i; window._romaManual=true; const h=document.getElementById('rmTplBox'); if(h) h.innerHTML=romaTplHtml(); }
 
-const ROMA_STEPS=['Gara di Firenze','Diagnosi','Obiettivo','Modello di piano','Giorni e recupero','Riepilogo'];
+const ROMA_STEPS=['La gara','Gara di riferimento','Diagnosi','Obiettivo','Modello di piano','Giorni e recupero','Riepilogo'];
+function openNewPlan(){
+  window._draftPrev=activePid; window._rmDraft=true;
+  store.__draft={name:'',groupId:'',profileKey:'intermediate',goalMin:210,runDays:[0,2,4,6],crossDay:1,garaTestWeek:8,garaTestDay:6,dayTypes:{0:'easy',2:'medio',4:'lungo',6:'rep'},log:{},sessionEdits:{},activities:[]};
+  window._draftFromProfiles=!document.getElementById('scr-profiles').classList.contains('hidden');
+  activePid='__draft'; hide('scr-profiles');
+  openRomaPlan();
+}
 function openRomaPlan(){
   const p=store[activePid];
   if(!p) return;
-  if(p.planKind==='rome'){ showToast('Questo è già un piano Roma',true); return; }
   const st=florenceStats(p), prof=PROFILES_DEF[p.profileKey||'intermediate'];
   const peak=34; // lungo di picco proposto sempre a 34 km (modificabile)
-  window._romaSt=st; window._romaStep=0; window._romaManual=false;
+  window._romaSt=st; window._romaStep=0; window._romaManual=false; window._rmPeakTouched=false;
   const sel=(d)=>[['rest','Riposo'],['cross','Cross'],['easy','Facile'],['medio','Medio'],['lungo','Lungo'],['rep','Ripetute']].map(([v,l])=>`<option value="${v}"${rmDefType(p,d)===v?' selected':''}>${l}</option>`).join('');
   el('modalBox').innerHTML=`
     <div class="modal-header"><div>
-      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">Piano Roma · 14 marzo 2027</div>
-      <div style="font-size:.78rem;color:var(--txt3)">${p.name} · 15 settimane dal 30/11/2026 · Firenze resta intatto</div></div>
+      <div style="font-family:'Inter',sans-serif;font-size:1.2rem;font-weight:700">Nuovo piano gara</div>
+      <div style="font-size:.78rem;color:var(--txt3)">${window._rmDraft?'Nuovo atleta o atleta esistente: scrivi il nome':p.name+' · il piano di partenza resta intatto'}</div></div>
       <button class="modal-close" onclick="closeModal()">✕</button></div>
     <div id="rmStepBar" style="display:flex;gap:.3rem;margin-bottom:.8rem"></div>
     <div id="rmStepTitle" style="font-size:.95rem;font-weight:700;margin-bottom:.6rem"></div>
     <div style="max-height:58vh;overflow:auto;padding-right:.3rem">
     <div data-rmstep="0">
+      <div class="form-grid" style="margin-bottom:.6rem">
+        ${window._rmDraft?`<div style="grid-column:1/-1"><label class="field-label">Nome dell'atleta</label><input class="text-input" id="rmAthName" list="rmAthList" placeholder="es. Mario Rossi (se esiste già, il piano si aggiunge a lui)" oninput="rmRaceChanged()"><datalist id="rmAthList">${athGroups().map(g=>`<option value="${g.key}">`).join('')}</datalist></div>`:''}
+        <div style="grid-column:1/-1"><label class="field-label">Nome della gara</label><input class="text-input" id="rmName" placeholder="es. Mezza di Roma, 10K di Milano, Maratona di Roma" value="" oninput="rmRaceChanged()"></div>
+        <div><label class="field-label">Distanza</label><select class="text-input" id="rmDist" onchange="rmDistPick()">${RACE_PRESETS.map(([k,l])=>`<option value="${k}"${k===42.195?' selected':''}>${l}</option>`).join('')}<option value="x">Altra distanza…</option></select></div>
+        <div><label class="field-label">Km (distanza libera)</label><input class="text-input" id="rmKm" type="text" inputmode="decimal" value="42.195" oninput="document.getElementById('rmDist').value='x';rmRaceChanged()"></div>
+        <div><label class="field-label">Data della gara</label><input class="text-input" id="rmRaceDate" type="date" value="2027-03-14" onchange="rmRaceChanged()"></div>
+        <div><label class="field-label">Inizio del piano (lunedì)</label><input class="text-input" id="rmStart" type="date" value="2026-11-30" onchange="rmRaceChanged()"></div>
+      </div>
+      <div id="rmRaceInfo" style="font-size:.8rem;line-height:1.6;color:var(--txt2)"></div>
+    </div>
+    <div data-rmstep="1">
       ${archList().length?`<div style="margin-bottom:.6rem"><label class="field-label">Prendi i dati da una maratona archiviata</label><select class="text-input" onchange="if(this.value)archUse(this.value)"><option value="">— scegli —</option>${archList().map(([i,e])=>`<option value="${i}">${e.name} · ${e.athlete||''} · ${fmtHMS(e.sec)}</option>`).join('')}</select></div>`:''}
       <div class="form-grid" style="margin-bottom:.6rem">
-        <div><label class="field-label">Tempo fatto a Firenze (h:mm:ss)</label>
+        <div><label class="field-label">Gara di riferimento · distanza</label><select class="text-input" id="rmRefKm" onchange="romaCalc()">${RACE_PRESETS.map(([k,l])=>`<option value="${k}"${k===42.195?' selected':''}>${l}</option>`).join('')}</select></div>
+        <div><label class="field-label">Tempo della gara di riferimento (h:mm:ss)</label>
           <input class="text-input" id="rmTime" value="${st.raceSec?fmtHMS(st.raceSec):''}" placeholder="3:31:20" oninput="romaCalc()"></div>
-        <div><label class="field-label">Passaggio al 30° km (h:mm:ss)</label>
+        <div><label class="field-label">Passaggio al 30° km (solo maratona)</label>
           <input class="text-input" id="rmT30" value="" placeholder="2:30:00" oninput="romaCalc()"></div>
       </div>
       <div style="font-size:.74rem;color:var(--txt3);margin-bottom:.6rem">${st.raceSec?'Tempo letto dal log della gara. ':'Nessun log della gara trovato: inserisci il tempo. '}Il passaggio al 30° km permette di capire se c'è stato un cedimento nel finale: se il ritmo fino al 30° è molto migliore di quello finale, nel piano si recupera la resistenza che è mancata.</div>
       ${florenceLogPanel(p)}
     </div>
-    <div data-rmstep="1"><div id="rmDiag"></div></div>
-    <div data-rmstep="2">
+    <div data-rmstep="2"><div id="rmDiag"></div></div>
+    <div data-rmstep="3">
       <div class="form-grid" style="margin-bottom:.6rem">
-        <div><label class="field-label">Più veloce di (s/km)</label>
+        <div><label class="field-label">Più veloce di (s/km sul ritmo di riferimento)</label>
           <input class="text-input" id="rmDelta" type="text" inputmode="numeric" value="10" oninput="romaSync('d')"></div>
-        <div><label class="field-label">Passo obiettivo Roma (min/km)</label>
+        <div><label class="field-label">Passo obiettivo gara (min/km)</label>
           <input class="text-input" id="rmPace" type="text" value="" placeholder="4:40" oninput="romaSync('p')"></div>
-        <div><label class="field-label">Lungo di picco Roma (km)</label>
-          <input class="text-input" id="rmPeak" type="text" inputmode="numeric" value="${peak}" oninput="romaCalc()"></div>
+        <div><label class="field-label">Lungo di picco (km)</label>
+          <input class="text-input" id="rmPeak" type="text" inputmode="numeric" value="${peak}" oninput="window._rmPeakTouched=true;romaCalc()"></div>
       </div>
       <div id="rmOut" style="font-size:.82rem;line-height:1.6;color:var(--txt2);min-height:4.5rem"></div>
     </div>
-    <div data-rmstep="3"><div id="rmTplBox"></div></div>
-    <div data-rmstep="4">
-      <div class="field-label" style="margin-bottom:.3rem">Giorni di corsa in recupero e ripresa (W1–W3)</div>
+    <div data-rmstep="4"><div id="rmTplBox"></div></div>
+    <div data-rmstep="5">
+      <div class="field-label" style="margin-bottom:.3rem">Giorni di corsa nelle prime 3 settimane (recupero e ripresa)</div>
       <select class="text-input" id="rmRecDays" style="margin-bottom:.2rem"><option value="0">Tutti i giorni previsti (4)</option><option value="3">3 giorni, stessi km settimanali</option><option value="2">2 giorni, stessi km settimanali</option></select>
-      <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.7rem">Con meno giorni i km tolti passano sulle sessioni tenute (le facili fino a 13 km). Dopo una maratona vuol dire sessioni più lunghe: usa il 2–3 solo se l'atleta recupera bene.</div>
+      <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.7rem">Con meno giorni i km tolti passano sulle sessioni tenute (le facili fino a 13 km). Usa il 2–3 solo se l'atleta recupera bene.</div>
       <div class="field-label" style="margin-bottom:.3rem">Limite km nei giorni lavorativi (Lun–Ven)</div>
       <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.2rem"><input class="text-input" id="rmCap" type="text" inputmode="numeric" placeholder="nessuno" value="${(p.planRules&&p.planRules.capWeek)||''}" style="width:6rem"> <span style="font-size:.78rem;color:var(--txt3)">km per sessione</span></div>
       <div style="font-size:.72rem;color:var(--txt3);margin-bottom:.7rem">Vuoto = nessun limite. Medi, ripetute e lunghi da lunedì a venerdì vengono accorciati; il lungo conviene nel weekend.</div>
       <div class="field-label" style="margin-bottom:.3rem">Giorni della settimana</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.4rem">${[0,1,2,3,4,5,6].map(d=>`<div><div style="font-size:.7rem;color:var(--txt3)">${DAYS_L[d]}</div><select class="text-input" id="rmD${d}" style="padding:.35rem" onchange="romaCalc()">${sel(d)}</select></div>`).join('')}</div>
     </div>
-    <div data-rmstep="5"><div id="rmSummary" style="font-size:.82rem;line-height:1.7;color:var(--txt2)"></div></div>
+    <div data-rmstep="6"><div id="rmSummary" style="font-size:.82rem;line-height:1.7;color:var(--txt2)"></div></div>
     </div>
     <div class="modal-actions">
       <button class="modal-btn cancel" onclick="closeModal()">Annulla</button>
@@ -3610,6 +3691,30 @@ function openRomaPlan(){
   window._romaTpl=Math.max(0,ROME_TEMPLATES.findIndex(t=>t.id===window._romaRec.id));
   romaCalc(); romaShowStep();
 }
+function rmAthKey(){ return window._rmDraft?((document.getElementById('rmAthName')||{}).value||'').trim():athKey(store[activePid]); }
+function rmRaceInfo(){
+  const nm=(el('rmName').value||'').trim(), D=num(el('rmKm').value)||0, rd=el('rmRaceDate').value, st=el('rmStart').value;
+  return {nm,D,rd,st,N:planWeeksFromRace(st,rd)};
+}
+function rmRaceCheck(){
+  const r=rmRaceInfo();
+  if(window._rmDraft&&!rmAthKey()) return 'Inserisci il nome dell\'atleta';
+  if(!r.nm) return 'Inserisci il nome della gara';
+  if(!(r.D>=1&&r.D<=100)) return 'Distanza non valida (1–100 km)';
+  if(!r.rd||!r.st) return 'Inserisci data gara e inizio piano';
+  const sd=parseISODate(r.st); if(!sd||sd.getDay()!==1) return 'L\'inizio del piano deve essere un lunedì';
+  if(!(r.N>=8&&r.N<=19)) return 'Servono da 8 a 19 settimane tra inizio piano e gara (ora: '+(r.N||0)+')';
+  return null;
+}
+function rmDistPick(){ const v=el('rmDist').value; if(v!=='x') el('rmKm').value=v; rmRaceChanged(); }
+function rmRaceChanged(){
+  const r=rmRaceInfo(), box=document.getElementById('rmRaceInfo'); if(!box) return;
+  if(r.D>0&&!window._rmPeakTouched){ const pk=document.getElementById('rmPeak'); if(pk) pk.value=raceDefaultPeak(r.D); }
+  const e=rmRaceCheck(), tip=r.D>0?`Lungo di picco proposto: <b>${raceDefaultPeak(r.D)} km</b> · durata consigliata ≈ ${raceDefaultWeeks(r.D)} settimane.`:'';
+  const ovl=(!e&&r.st&&r.rd)?planOverlaps([r.st,r.rd],rmAthKey(),null):[];
+  box.innerHTML=(ovl.length?`<div style="color:#f59e0b;margin-bottom:.4rem">⚠ Sovrapposizione con altri piani di ${rmAthKey()}: ${overlapText(ovl)}. Puoi crearlo comunque, ma negli stessi giorni avrai due piani.</div>`:'')+(e?`<span style="color:#fbbf24">${e}</span><br>`:`<b>${r.N} settimane</b> · gara ${parseISODate(r.rd).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${fmtRaceKm(r.D)} km<br>`)+tip+(r.D<30?'<br>Distanza breve: nessuna gara test intermedia, volumi e sessioni ridotti in proporzione.':'');
+  if(window._romaStep!==undefined&&document.getElementById('rmTime')) { try{ romaCalc(); }catch(e){} }
+}
 function romaShowStep(){
   const n=window._romaStep||0;
   document.querySelectorAll('[data-rmstep]').forEach(d=>{ d.style.display=(+d.dataset.rmstep===n)?'':'none'; });
@@ -3617,15 +3722,17 @@ function romaShowStep(){
   const t=document.getElementById('rmStepTitle'); if(t) t.textContent=`${n+1}/${ROMA_STEPS.length} · ${ROMA_STEPS[n]}`;
   const b=document.getElementById('rmBack'), nx=document.getElementById('rmNext');
   if(b) b.style.visibility=n===0?'hidden':'visible';
-  if(nx){ nx.textContent=n===ROMA_STEPS.length-1?'Crea piano Roma':'Avanti'; }
-  if(n===1||n===3||n===5) romaCalc();
-  if(n===5){ const sm=document.getElementById('rmSummary'); if(sm) sm.innerHTML=romaSummaryHtml(); }
+  if(nx){ nx.textContent=n===ROMA_STEPS.length-1?'Crea piano gara':'Avanti'; }
+  if(n===0) rmRaceChanged();
+  if(n===2||n===4||n===6) romaCalc();
+  if(n===6){ const sm=document.getElementById('rmSummary'); if(sm) sm.innerHTML=romaSummaryHtml(); }
 }
 function romaStep(d){
   const n=window._romaStep||0;
   if(d>0){
-    if(n===0&&!romaVals()){ showToast('Inserisci un tempo valido',true); return; }
-    if(n===4){ const dd=rmReadDays(); if(dd.err){ showToast(dd.err,true); return; } }
+    if(n===0){ const e=rmRaceCheck(); if(e){ showToast(e,true); return; } const ri0=rmRaceInfo(), ov0=planOverlaps([ri0.st,ri0.rd],rmAthKey(),null); if(ov0.length&&!confirm('⚠ Il nuovo piano si sovrappone a: '+overlapText(ov0)+'\n\nContinuare comunque?')) return; }
+    if(n===1&&!romaVals()){ showToast('Inserisci un tempo valido',true); return; }
+    if(n===5){ const dd=rmReadDays(); if(dd.err){ showToast(dd.err,true); return; } }
     if(n===ROMA_STEPS.length-1){ createRomaPlan(); return; }
   }
   window._romaStep=Math.max(0,Math.min(ROMA_STEPS.length-1,n+d));
@@ -3634,31 +3741,35 @@ function romaStep(d){
 function romaSummaryHtml(){
   const v=romaVals(), p=store[activePid]; if(!v) return '';
   const tp=ROME_TEMPLATES[window._romaTpl||0], dd=rmReadDays(), rd=parseInt(el('rmRecDays').value)||0;
-  const peak=Math.round(num(el('rmPeak').value)||34), pv=romePreview(window._romaTpl||0);
+  const ri=rmRaceInfo(), peak=Math.round(num(el('rmPeak').value)||raceDefaultPeak(ri.D)), pv=romePreview(window._romaTpl||0);
   const dg=romaDiagnosis(p,window._romaSt||{},v);
-  return `<div><b>Obiettivo:</b> ${fmtGoal(v.goalMin)} (ritmo ${fmtPace(Math.round(v.goalMin*60/42.195))}/km), riferimento Firenze ${fmtPace(Math.round(v.mp))}/km${v.fade!==null&&v.fade>0.04?' (ritmo del 30° km)':''}</div>
+  return `<div><b>Gara:</b> ${ri.nm||'—'} · ${fmtRaceKm(ri.D)} km · ${ri.rd?parseISODate(ri.rd).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'—'} · ${ri.N} settimane dal ${ri.st?ri.st.split('-').reverse().join('/'):'—'}</div>
+    <div><b>Obiettivo:</b> ${fmtHMS(v.raceGoalSec)} (${fmtPace(Math.round(v.racePace))}/km), riferimento ${fmtPace(Math.round(v.mp))}/km equivalente maratona${v.fade!==null&&v.fade>0.04?' (ritmo del 30° km)':''}</div>
     <div><b>Modello:</b> ${tp.name} — ${tp.sub}</div>
-    <div><b>Lungo di picco:</b> ${peak} km · <b>totale:</b> ${pv?Math.round(pv.total):'—'} km in 15 settimane</div>
+    <div><b>Lungo di picco:</b> ${peak} km · <b>totale:</b> ${pv?Math.round(pv.total):'—'} km in ${ri.N} settimane</div>
     <div><b>Giorni:</b> ${dd.err?'—':dd.runDays.map(d=>DAYS_L[d].slice(0,3)+' '+({easy:'facile',medio:'medio',lungo:'lungo',rep:'ripetute'})[dd.dayTypes[d]]).join(', ')}${dd.err?'':` · cross ${DAYS_L[dd.crossDay].slice(0,3)}`}</div>
-    <div><b>Recupero W1–W3:</b> ${rd?rd+' giorni di corsa':'giorni invariati'}</div>
-    ${dg.sev?`<div style="margin-top:.5rem;color:#c0a672">△ Cedimento nel finale di Firenze: il piano rinforza la resistenza specifica (${dg.causes.join(', ')}).</div>`:''}`;
+    <div><b>Prime 3 settimane:</b> ${rd?rd+' giorni di corsa':'giorni invariati'}</div>
+    ${dg.sev?`<div style="margin-top:.5rem;color:#c0a672">△ Cedimento nel finale della gara di riferimento: il piano rinforza la resistenza specifica (${dg.causes.join(', ')}).</div>`:''}`;
 }
 
 function romaVals(){
-  const sec=parseHMS(el('rmTime').value), d=num(el('rmDelta').value);
-  if(!sec||sec<9000||sec>26000||!(d>=0)) return null;
-  const t30=parseHMS((el('rmT30')||{}).value||'');
+  const raw=parseHMS(el('rmTime').value), d=num(el('rmDelta').value);
+  const refKm=num((el('rmRefKm')||{}).value)||42.195, D=num((el('rmKm')||{}).value)||42.195;
+  if(!raw||!(raw/refKm>=150&&raw/refKm<=720)||!(d>=0)) return null;
+  const marRef=Math.abs(refKm-42.195)<.01;
+  const sec=marRef?raw:riegel(raw,refKm,42.195);          // tempo equivalente sulla maratona
+  const t30=marRef?parseHMS((el('rmT30')||{}).value||''):0;
   let mpAct=sec/42.195, mp=mpAct, fade=null, pot=null;
   if(t30&&t30>6000&&t30<sec-600){
     const p1=t30/30, p2=(sec-t30)/12.195; fade=p2/p1-1;
-    // gara regolare fino al 30°, poi calo: il riferimento è il ritmo tenuto fino al 30° km
     if(fade>0.04&&p1<mpAct){ pot=p1; mp=p1; }
   }
   const mpR=mp-d, goalSec=mpR*42.195;
-  return {sec,delta:d,mp,mpAct,fade,pot,t30:t30||null,mpR,goalSec,goalMin:Math.round(goalSec/60),saved:sec-goalSec};
+  const raceGoalSec=riegel(goalSec,42.195,D), racePace=raceGoalSec/D, refGoalSec=riegel(mp*42.195,42.195,D);
+  return {sec,raw,refKm,D,delta:d,mp,mpAct,fade,pot,t30:t30||null,mpR,goalSec,goalMin:Math.round(goalSec/60),saved:sec-goalSec,raceGoalSec,racePace,refRaceSec:refGoalSec};
 }
 function romaDiagHtml(){
-  const v=romaVals(), p=store[activePid]; if(!v) return '<div style="font-size:.8rem;color:var(--txt3)">Torna al passo 1 e inserisci il tempo di Firenze.</div>';
+  const v=romaVals(), p=store[activePid]; if(!v) return '<div style="font-size:.8rem;color:var(--txt3)">Torna al passo 2 e inserisci il tempo della gara di riferimento.</div>';
   const d=romaDiagnosis(p,window._romaSt||{},v), col={ok:'#7fa893',warn:'#c0a672',info:'var(--txt3)'};
   return d.items.map(it=>`<div style="display:flex;gap:.5rem;font-size:.8rem;line-height:1.5;color:var(--txt2);margin-bottom:.5rem"><span style="color:${col[it.t]};flex:none">${it.t==='ok'?'✓':it.t==='warn'?'△':'ⓘ'}</span><span>${it.x}</span></div>`).join('');
 }
@@ -3666,11 +3777,12 @@ function romaApplySync(){
   const dEl=el('rmDelta'), pEl=el('rmPace'); if(!dEl||!pEl) return;
   const keep=dEl.value; dEl.value='0'; const v=romaVals(); dEl.value=keep;
   if(!v) return;
+  const D=v.D;
   if(window._romaSrc==='p'){
     const ps=parsePaceToSec(pEl.value);
-    if(ps){ const d=Math.round(v.mp-ps); if(d<0){ dEl.value='0'; pEl.value=fmtPace(Math.round(v.mp)); } else dEl.value=String(d); }
+    if(ps){ const goalEq=riegel(ps*D,D,42.195), d=Math.round(v.mp-goalEq/42.195); if(d<0){ dEl.value='0'; pEl.value=fmtPace(Math.round(riegel(v.mp*42.195,42.195,D)/D)); } else dEl.value=String(d); }
   } else {
-    const d=num(dEl.value); if(d>=0) pEl.value=fmtPace(Math.round(v.mp-d));
+    const d=num(dEl.value); if(d>=0) pEl.value=fmtPace(Math.round(riegel((v.mp-d)*42.195,42.195,D)/D));
   }
 }
 function romaSync(src){ window._romaSrc=src; romaCalc(); }
@@ -3679,53 +3791,59 @@ function romaCalc(){
   const v=romaVals(), out=el('rmOut');
   { const dg=document.getElementById('rmDiag'); if(dg) dg.innerHTML=romaDiagHtml(); }
   { const b=document.getElementById('rmTplBox'); if(b){ try{ window._romaRec=romeTplRecommend(window._romaSt,v,store[activePid]); if(!window._romaManual){ const ix=ROME_TEMPLATES.findIndex(t=>t.id===window._romaRec.id); if(ix>=0) window._romaTpl=ix; } b.innerHTML=romaTplHtml(); }catch(e){} } }
-  if(!v){ out.innerHTML='Inserisci il tempo di Firenze (es. 3:31:20) per calcolare l\'obiettivo.'; return; }
-  const effMp=Math.round(v.goalMin*60/42.195);
+  if(!v){ out.innerHTML='Inserisci il tempo della gara di riferimento (es. 3:31:20) per calcolare l\'obiettivo.'; return; }
+  const rn=(el('rmName').value||'la gara').trim()||'la gara', effMp=Math.round(v.goalMin*60/42.195), mar=Math.abs(v.D-42.195)<.01;
   const fadeTxt=v.fade===null?'':(v.pot&&v.mp<v.mpAct
       ?`<span style="color:#fbbf24">Calo nel finale: +${(v.fade*100).toFixed(1)}% di ritmo dopo il 30° km. Come riferimento uso il ritmo tenuto fino al 30° km: ${fmtPace(Math.round(v.mp))}/km (sul tempo finale sarebbe ${fmtPace(Math.round(v.mpAct))}/km). Il lavoro sul lungo e sul ritmo gara conterà più della velocità.</span><br>`
       :`<span style="color:var(--txt3)">Gara regolare (calo ${(v.fade*100).toFixed(1)}%): uso il tempo reale.</span><br>`);
-  out.innerHTML=fadeTxt+`Ritmo maratona Firenze: <b style="color:var(--txt)">${fmtPace(Math.round(v.mp))}/km</b><br>
-    Ritmo maratona Roma: <b style="color:var(--accent)">${fmtPace(Math.round(v.mpR))}/km</b> → obiettivo <b style="color:var(--txt)">${fmtHMS(v.goalSec)}</b> (${fmtHMS(v.saved).replace(/^0:/,'')} in meno, circa ${(v.saved/v.sec*100).toFixed(1)}%)<br>
-    <span style="font-size:.74rem;color:var(--txt3)">Nell'app l'obiettivo è al minuto: verrà impostato ${fmtGoal(v.goalMin)} (ritmo ${fmtPace(effMp)}/km).</span>`;
+  out.innerHTML=fadeTxt+(v.refKm===42.195?'':`Gara di riferimento ${fmtRaceKm(v.refKm)} km in ${fmtHMS(v.raw)} → equivale a una maratona in ${fmtHMS(v.sec)} (stima di Riegel)<br>`)+`Ritmo di riferimento (equivalente maratona): <b style="color:var(--txt)">${fmtPace(Math.round(v.mp))}/km</b><br>
+    ${rn} · ${fmtRaceKm(v.D)} km: obiettivo <b style="color:var(--accent)">${fmtHMS(v.raceGoalSec)}</b> a <b style="color:var(--txt)">${fmtPace(Math.round(v.racePace))}/km</b>${mar?` (${fmtHMS(v.saved).replace(/^0:/,'')} in meno, circa ${(v.saved/v.sec*100).toFixed(1)}%)`:''}<br>
+    <span style="font-size:.74rem;color:var(--txt3)">I ritmi di allenamento si calcolano sull'equivalente maratona${mar?'':' ('+fmtHMS(v.goalSec)+')'}: nell'app l'obiettivo interno è al minuto, impostato a ${fmtGoal(v.goalMin)} (ritmo ${fmtPace(effMp)}/km).</span>`;
 }
 function createRomaPlan(){
   const v=romaVals();
   if(!v){ showToast('Inserisci un tempo valido',true); return; }
-  const p=store[activePid], st=window._romaSt||{};
-  const peak=Math.max(20,Math.min(45,Math.round(num(el('rmPeak').value)||34)));
+  const ce=rmRaceCheck(); if(ce){ showToast(ce,true); return; }
+  const ri=rmRaceInfo(), p=store[activePid], st=window._romaSt||{}, baseName=rmAthKey(), wasDraft=!!window._rmDraft;
+  if(!p){ showToast('Sessione aggiornata: riapri il generatore',true); return; }
+  const peak=Math.max(8,Math.min(45,Math.round(num(el('rmPeak').value)||raceDefaultPeak(ri.D))));
   const dd=rmReadDays(); if(dd.err){ showToast(dd.err,true); return; }
   const rd=dd.runDays, pid='a'+Date.now().toString(36), tp=ROME_TEMPLATES[window._romaTpl||0];
+  const gk=raceKmScale(ri.D), sc=(x,mn)=>Math.max(mn,Math.round(x*gk));
+  const rules={...tp.rules}; rules.kmEasy=sc(rules.kmEasy,6); rules.kmMedio=sc(rules.kmMedio,8); rules.kmRep=sc(rules.kmRep,8);
   store[pid]={
-    groupId:athKey(p), name:`${p.name} · Roma`, profileKey:p.profileKey||'intermediate', goalMin:v.goalMin,
+    groupId:baseName, name:`${baseName} · ${ri.nm}`, profileKey:p.profileKey||'intermediate', goalMin:v.goalMin,
     runDays:[...rd], crossDay:dd.crossDay,
-    garaTestWeek:11, garaTestDay:dd.longDay,
+    garaTestWeek:ri.D>=30?11:-1, garaTestDay:dd.longDay,
     dayTypes:dd.dayTypes,
-    planRules:{longKm:romeTplLongs(tp,peak),...tp.rules,capWeek:romaCap()},
-    planKind:'rome', startDate:'2026-11-30',
-    raceAt:'2027-03-14T08:30', raceName:'Maratona di Roma',
+    planRules:{longKm:romeTplLongs(tp,peak),...rules,capWeek:romaCap()},
+    planKind:'rome', startDate:ri.st, planWeeks:ri.N, planDrop:(ri.N<15?raceDropOrder(ri.D):undefined), raceDay:(parseISODate(ri.rd).getDay()+6)%7,
+    raceAt:ri.rd+'T08:30', raceName:ri.nm, raceKm:ri.D, raceGoalSec:Math.round(v.raceGoalSec),
     log:{}, sessionEdits:{}, activities:[],
-    roma:{fromPid:activePid,fromName:p.name,florenceSec:Math.round(v.sec),deltaSec:v.delta,
+    roma:{fromPid:wasDraft?null:activePid,fromName:wasDraft?null:p.name,florenceSec:Math.round(v.sec),deltaSec:v.delta,
+          refKm:v.refKm,refSec:Math.round(v.raw),
           florenceMp:Math.round(v.mp),romeMp:Math.round(v.mpR),goalSec:Math.round(v.goalSec),
           template:tp.id,peakLong:peak,fade:v.fade,t30:v.t30,maxLong:st.maxLong||null,avgKm:st.avgKm||null},
     createdAt:today()
   };
+  if(wasDraft){ delete store.__draft; window._rmDraft=false; window._draftFromProfiles=false; }
   const nv=applyTemplateVariants(store[pid],pid,tp.vars);
   const recN=parseInt(el('rmRecDays')?.value)||0;
   const recRep=recN?compactRecoveryWeeks(store[pid],pid,recN,[0,1,2]):[];
   if(recRep.length) store[pid].roma.recoveryDays=recN;
   saveStore(store); closeModal();
   selectProfile(pid);
-  showToast(`🏛 Piano Roma "${tp.name}" creato: obiettivo ${fmtGoal(v.goalMin)} · ${nv} varianti`);
+  showToast(`🏁 Piano "${ri.nm}" creato (${fmtRaceKm(ri.D)} km, ${ri.N} sett.): obiettivo ${fmtHMS(v.raceGoalSec)} · ${nv} varianti`);
 }
 function renderRomaInfo(){
   const p=store[activePid]; if(!p||p.planKind!=='rome') return '';
   const r=p.roma||{};
   const long=(p.planRules&&p.planRules.longKm)||romeLongKm(32);
   return `<div class="adh-chart" style="margin-bottom:1.25rem">
-    <div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem">🏛 Maratona di Roma · ${raceDateObj().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+    <div style="font-size:.85rem;font-weight:700;margin-bottom:.3rem">🏁 ${p.raceName||'Maratona di Roma'} · ${fmtRaceKm(raceKmOf(p))} km · ${raceDateObj().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
     <div style="font-size:.76rem;color:var(--txt2);line-height:1.6">
-      ${r.florenceSec?`Firenze ${fmtHMS(r.florenceSec)} (${fmtPace(r.florenceMp)}/km) → Roma obiettivo <b style="color:var(--txt)">${fmtGoal(p.goalMin)}</b>, ritmo <b style="color:var(--accent)">${fmtPace(Math.round((p.goalMin||210)*60/42.195))}/km</b> (−${r.deltaSec} s/km).<br>`:''}
-      <b>W1–2</b> recupero dopo la maratona, <b>W3</b> ripresa, <b>W4–${PLAN_MAP.indexOf(9)}</b> sviluppo con lunghi alternati (pesanti e più leggeri), <b>W${PLAN_MAP.indexOf(9)+1}</b> picco (${long[9]} km, 1/2), <b>W${PLAN_N-1}</b> scarico, <b>W${PLAN_N}</b> gara.
+      ${r.florenceSec?`Riferimento ${r.refKm&&Math.abs(r.refKm-42.195)>.01?fmtRaceKm(r.refKm)+' km in '+fmtHMS(r.refSec)+' (equiv. maratona ':'maratona '}${fmtHMS(r.florenceSec)}${r.refKm&&Math.abs(r.refKm-42.195)>.01?')':''} → obiettivo <b style="color:var(--txt)">${p.raceGoalSec?fmtHMS(p.raceGoalSec):fmtGoal(p.goalMin)}</b>, ritmo <b style="color:var(--accent)">${fmtPace(Math.round(p.raceGoalSec?p.raceGoalSec/raceKmOf(p):(p.goalMin||210)*60/42.195))}/km</b> (−${r.deltaSec} s/km sul ritmo di riferimento).<br>`:''}
+      <b>W1–2</b> recupero dopo la gara di riferimento, <b>W3</b> ripresa, <b>W4–${PLAN_MAP.indexOf(9)}</b> sviluppo con lunghi alternati (pesanti e più leggeri), <b>W${PLAN_MAP.indexOf(9)+1}</b> picco (${long[9]} km, 1/2), <b>W${PLAN_N-1}</b> scarico, <b>W${PLAN_N}</b> gara.
       ${r.fromName?`<br><span style="color:var(--txt3)">Partenza dal lavoro già fatto per Firenze${r.maxLong?` (lungo massimo ${r.maxLong} km`:''}${r.avgKm?`, ~${r.avgKm} km/sett. prima della gara`:''}${r.maxLong?')':''}: il volume si ricostruisce in poche settimane e il tempo va su qualità e ritmo gara.</span>`:''}
     </div></div>`;
 }
@@ -3896,7 +4014,7 @@ function renderSessionCell(s,wi){
     : s.zone?`<span class="s-pace" data-zone="${s.zone}">${paceStr(zones,s.zone)}</span>`:'';
   const kmHtml=s.type==='cross'
     ? `${s.km?`<div class="s-km">${s.km} km</div>`:''}<div class="s-cross-dur">${s.dur||50}'</div>`
-    : `<div class="s-km">${s.km===42.195?'42.2':s.km} km</div>`;
+    : `<div class="s-km">${s.type==='race'?fmtRaceKm(s.km):s.km} km</div>`;
   const p=store[activePid];
   const sessDate=addDays(START,wi*7+s.day);
   const sessDateStr=`${sessDate.getDate()}/${sessDate.getMonth()+1}`;
@@ -3999,7 +4117,7 @@ function renderDashboard(){
     {label:'Sessioni Completate',val:completed.length+'',sub:`${skipped.length} saltate`,ring:null},
     {label:'Sensazione Media',val:avgFeel,sub:'su scala 1–5',ring:null},
     {label:'Miglior Ritmo',  val:bestPace,sub:'min/km (miglior corsa)',ring:null,mono:true},
-    {label:'Ritmo MP Attuale',val:fmtPace(zz.mp.lo),sub:fmtGoal(p.goalMin||210)+' obiettivo',ring:null,mono:true,color:'#6f9bd1'},
+    {label:'Ritmo MP Attuale',val:fmtPace(zz.mp.lo),sub:goalDisp(p)+' obiettivo',ring:null,mono:true,color:'#6f9bd1'},
   ].map(s=>`
     <div class="stat-card">
       ${s.ring!==null?buildRing(s.ring,22,3.5,s.color||'#38bdf8',s.ring+'%'):'<div style="width:44px"></div>'}
@@ -4234,7 +4352,7 @@ function setFeel(v){
   el('feelLabel').textContent=FEEL[v-1];
   document.querySelectorAll('.feel-btn').forEach((b,i)=>b.classList.toggle('sel',i+1===v));
 }
-function closeModal(){ el('modal').classList.add('hidden'); }
+function closeModal(){ el('modal').classList.add('hidden'); if(store&&store.__draft){ delete store.__draft; if(window._draftPrev!==undefined&&activePid==='__draft') activePid=window._draftPrev; if(window._draftFromProfiles){ window._draftFromProfiles=false; try{ renderProfiles(); }catch(e){} } } window._rmDraft=false; }
 const baseKey=k=>String(k).replace(/_\d+$/,'');
 function dayLogs(log,wi,day){
   const b=`w${wi}_d${day}`, out=[];
@@ -4325,7 +4443,14 @@ function deleteLog(key){
 // ═══════════════════════════════════════════════════════════════
 function toggleAthleteMenu(){
   const drop=el('athleteMenuDrop');
-  if(drop) drop.classList.toggle('hidden');
+  if(!drop) return;
+  drop.classList.toggle('hidden');
+  if(!drop.classList.contains('hidden')){
+    const b=document.querySelector('#athleteMenu .athlete-menu-btn'), r=b?b.getBoundingClientRect():null;
+    drop.style.top=((r?r.bottom:48)+6)+'px';
+    drop.style.maxHeight='calc(100dvh - '+(((r?r.bottom:48)+14))+'px)';
+    drop.scrollTop=0;
+  }
 }
 function closeAthleteMenu(){
   const drop=el('athleteMenuDrop');
@@ -4631,7 +4756,7 @@ function importOneJSON(input){
       saveStore(store);
       input.value='';
       plan=buildPlan({profileKey:p.profileKey||'intermediate',goalMin:p.goalMin||210,
-        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceDay:p.raceDay??6});
+        runDays:p.runDays||[0,2,4,6],crossDay:p.crossDay??1,garaTestWeek:p.garaTestWeek??8,garaTestDay:p.garaTestDay??6,dayTypes:p.dayTypes||{},planRules:p.planRules||{},planKind:p.planKind,startDate:p.startDate,planWeeks:p.planWeeks,planDrop:p.planDrop,raceKm:p.raceKm,raceDay:p.raceDay??6});
       zones=calcZones(p.goalMin||210);
       renderTopbar();
       renderTab();
@@ -4967,7 +5092,7 @@ function renderEditorGrid() {
         const hasEdit = !!edStagedEdits[k];
         const hasLog  = !!log[k];
         const isRest  = session.type === 'rest';
-        const kmDisp  = session.km===42.195 ? '42.2km' : session.km ? `${session.km}km` : session.dur ? `${session.dur}'` : '';
+        const kmDisp  = session.type==='race' ? fmtRaceKm(session.km)+'km' : session.km ? `${session.km}km` : session.dur ? `${session.dur}'` : '';
         const paceDisp= session.zone && zones[session.zone] ? paceStr(zones,session.zone) : '';
         return `<div class="ed-cell${isRest?' rest':''}${isSel?' selected multi-selected':''}${hasLog?' logged':''}"
           data-wi="${week.wi}" data-day="${session.day}"
@@ -5927,7 +6052,7 @@ function exportGarminTCX() {
       <TriggerMethod>Manual</TriggerMethod>
       <Track>${trackpoints}</Track>
     </Lap>
-    <Creator xsi:type="Device_t"><Name>Maratona ${PLAN_RACE}</Name><UnitId>1</UnitId><ProductID>1</ProductID><Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version></Creator>
+    <Creator xsi:type="Device_t"><Name>${planTitle()}</Name><UnitId>1</UnitId><ProductID>1</ProductID><Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version></Creator>
   </Activity>`;
       })
   ).join('\n');
@@ -5939,7 +6064,7 @@ function exportGarminTCX() {
   xsi:schemaLocation="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2
     http://www.garmin.com/xmlschemas/TrainingCenterDatabasev2.xsd">
   <Author xsi:type="Application_t">
-    <Name>Maratona ${PLAN_RACE}</Name>
+    <Name>${planTitle()}</Name>
     <Build>
       <Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor><BuildMajor>0</BuildMajor><BuildMinor>0</BuildMinor></Version>
       <VersionString>1.0</VersionString>
@@ -5995,9 +6120,9 @@ END:VEVENT`;
 
   const ics = `BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//Maratona ${PLAN_RACE}//Piano Allenamento//IT
-CALNAME:Maratona ${PLAN_RACE} — ${p?.name||'Atleta'}
-X-WR-CALNAME:Maratona ${PLAN_RACE}
+PRODID:-//${planTitle()}//Piano Allenamento//IT
+CALNAME:${planTitle()} — ${p?.name||'Atleta'}
+X-WR-CALNAME:${planTitle()}
 X-WR-TIMEZONE:Europe/Rome
 ${events}
 END:VCALENDAR`;
@@ -6644,7 +6769,7 @@ function printPlan() {
       <div class="pr-sess-day">${DAYS_S[session.day]}</div>
       <div class="pr-rest-lbl">Riposo</div>
     </div>`;
-    const kmDisp = session.km === 42.195 ? '42.2 km'
+    const kmDisp = session.type==='race' ? fmtRaceKm(session.km)+' km'
                  : session.km            ? `${session.km} km`
                  : session.dur           ? `${session.dur} min` : '';
     const paceDisp = (!isCross && session.zone && z[session.zone])
@@ -6698,11 +6823,11 @@ function printPlan() {
 
   const cover = `<div class="pr-cover">
     <div class="pr-cover-eyebrow">Piano di Allenamento Personalizzato · ${PLAN_N} Settimane</div>
-    <div class="pr-cover-title">Maratona<br><em>${PLAN_RACE}</em></div>
+    <div class="pr-cover-title">${planTitle()}</div>
     <div class="pr-cover-meta">
       <div class="pr-cover-stat"><span class="pr-cover-val">${p.name}</span><span class="pr-cover-lbl">Atleta</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${pd.icon} ${pd.name}</span><span class="pr-cover-lbl">Profilo</span></div>
-      <div class="pr-cover-stat"><span class="pr-cover-val">${fmtGoal(p.goalMin||210)}</span><span class="pr-cover-lbl">Obiettivo</span></div>
+      <div class="pr-cover-stat"><span class="pr-cover-val">${goalDisp(p)}</span><span class="pr-cover-lbl">Obiettivo</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${fmtPace(mpSec)} /km</span><span class="pr-cover-lbl">Ritmo MP</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${raceDateShort()}</span><span class="pr-cover-lbl">Data gara</span></div>
       <div class="pr-cover-stat"><span class="pr-cover-val">${formatPlanKm(peakLongKm)} km</span><span class="pr-cover-lbl">Lungo picco</span></div>
@@ -6741,12 +6866,12 @@ function printPlan() {
   </div>`).join('');
 
   const legendPage = `<div class="pr-legend-page">
-    <div class="pr-legend-title">⚡ Zone di Allenamento · ${p.name} · Obiettivo ${fmtGoal(p.goalMin||210)}</div>
+    <div class="pr-legend-title">⚡ Zone di Allenamento · ${p.name} · Obiettivo ${goalDisp(p)}</div>
     <div class="pr-legend-grid">${legendRows}</div>
     <div class="pr-tip-grid">${tips}</div>
     <div class="pr-footer">
-      Maratona di ${PLAN_RACE==='Roma'?'Roma':'Firenze'} · ${raceDateLong()} · Piano generato il ${new Date().toLocaleDateString('it-IT')} ·
-      ${pd.icon} ${p.name} · Obiettivo ${fmtGoal(p.goalMin||210)} · MP ${fmtPace(mpSec)} /km
+      ${planTitle()} · ${raceDateLong()} · Piano generato il ${new Date().toLocaleDateString('it-IT')} ·
+      ${pd.icon} ${p.name} · Obiettivo ${goalDisp(p)} · MP ${fmtPace(mpSec)} /km
     </div>
   </div>`;
 
@@ -7190,7 +7315,7 @@ function renderMindset(){
   <div><label>Strategia</label><select class="ms-in" onchange="msStrat(this.value)"><option value="even"${MS.strat==='even'?' selected':''}>Sforzo costante</option><option value="neg"${MS.strat==='neg'?' selected':''}>Negative split</option></select></div>
   <div><label>Giri</label><input type="number" min="1" max="20" class="ms-in" style="width:70px" value="${MS.loops}" onchange="msLoops(this.value)"></div>
   ${MS.g?`<button class="ms-btn g" onclick="msClear()">Rimuovi percorso</button>`:''}
-  <div style="font-size:.7rem;color:var(--txt3)">${MS.g?'Giro: '+msN(MS.g.L/1000)+' km · ':''}tempo di default = obiettivo atleta (${fmtGoal(a.goalMin||210)}) · percorso salvato per atleta.</div>
+  <div style="font-size:.7rem;color:var(--txt3)">${MS.g?'Giro: '+msN(MS.g.L/1000)+' km · ':''}tempo di default = obiettivo atleta (${goalDisp(a)}) · percorso salvato per atleta.</div>
  </div><div style="margin-top:.8rem"><label style="font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--txt3);display:block;margin-bottom:.3rem">Catalogo percorsi · condiviso con tutti gli atleti</label>
  <div class="ms-row">${lib.map(([id,r])=>`<span class="ms-lib" onclick="msPick('${id}')">${r.name.replace(/</g,'&lt;')} <em>${msN(r.L/1000)} km</em><b onclick="event.stopPropagation();msDelLib('${id}')" title="Elimina dal catalogo">✕</b></span>`).join('')||'<span style="font-size:.75rem;color:var(--txt3)">Nessun percorso condiviso: carica un GPX e premi «Condividi nel catalogo».</span>'}
  ${MS.g?`<button class="ms-btn g" onclick="msShare()">⇪ Condividi nel catalogo</button>`:''}</div></div>
