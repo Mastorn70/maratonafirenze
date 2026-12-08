@@ -831,7 +831,7 @@ svg.cv{width:100%;height:auto;display:block}
 #cTip{position:fixed;display:none;z-index:10000;pointer-events:none;background:var(--surf);color:var(--txt);border:1px solid var(--b2);border-radius:6px;padding:.5rem .7rem;font-size:.74rem;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:260px}
 @media (prefers-reduced-motion:reduce){.grow,.draw,.dn{animation:none}.draw{stroke-dashoffset:0}}
 
-.gauge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:.8rem}
+.gauge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:.8rem}
 .gcard:hover{border-color:var(--b2)}
 .gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;margin-top:.4rem}
 .gauge{text-align:center}.gauge svg{width:100%;height:auto}
@@ -1483,6 +1483,11 @@ function coachMetrics(pid){
       for(let k=0;k<N;k++){ const o=cs.out[Math.min(cs.days-1,k*7+6)]; vec.ten.push(o.ten); vec.sIdx.push(o.sIdx); }
       cs.imp.forEach((d,di)=>{ const wk=Math.floor(di/7); if(wk>=N) return; d.list.forEach(e=>{ if(e.missed||!e.im||e.im.src!=='log') return; const t=vec.byType[e.s.type]; if(t) t[wk]+=(e.s.km||0)*(e.im&&e.im.k||1); }); });
     }catch(e){}
+    let cvd=null;
+    try{ const cr=curveSeries('real'), cp=curveSeries('plan'), ar=[];
+      cr.imp.forEach((d,di)=>d.list.forEach(it=>{ const b=(it.missed&&it.planIm)?it.planIm:it.im; ar.push({d:di,t:it.s.type,km:it.s.km||0,e:b.e/CV.scaleE,s:b.v/CV.scaleS,m:!!it.missed,l:it.im.src==='log'}); }));
+      cvd={days:cr.days,today:cr.dToday,goalMp:cr.goalMp,ten:cr.out.map(o=>o.ten),pace:cr.out.map(o=>o.pace),tenP:cp.out.map(o=>o.ten),paceP:cp.out.map(o=>o.pace),ar};
+    }catch(e){}
     const started=todayIdx>=0, finished=todayIdx>=N*7;
     const wi=Math.min(Math.max(Math.floor(todayIdx/7),0),N-1);
     let est=null;
@@ -1508,7 +1513,7 @@ function coachMetrics(pid){
     }
     if(issues) alerts.push(issues+' log da controllare');
     if(est&&est>goalSec*1.03&&Object.keys(lg).length>=1) alerts.push('stima oltre obiettivo');
-    return {pid,result,rk:raceKmOf(p),goalR:(isShortRace(p)?raceGoalOf(p):goalSec),name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,kmOff,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
+    return {pid,cvd,result,rk:raceKmOf(p),goalR:(isShortRace(p)?raceGoalOf(p):goalSec),name:athKey(p),label:athLabel(p),goalSec,N,wi,started,finished,sched,done,adh,kmOff,perf,vec,wkPlan,wkDone,kmSchedPlan,kmSchedDone,kmPlanTot,kmDoneTot,km7,daysSince,est,issues,alerts,nLog:Object.keys(lg).length};
   } finally { activePid=sv.a; plan=sv.pl; zones=sv.z; START=sv.S; PLAN_KIND=sv.K; PLAN_N=sv.N; PLAN_RACE=sv.R; }
 }
 function coachRows(){
@@ -1580,8 +1585,8 @@ function coachPerf(r){
   let bars='';
   for(let k=0;k<N;k++){ let y=H-4; ['easy','medio','rep','lungo','test'].forEach(t=>{ const v=r.vec.byType[t][k]||0; if(v<=0) return; const h=(H-12)*v/mxk; y-=h; bars+=`<rect x="${3+k*bw+1}" y="${y}" width="${bw-2}" height="${h}" fill="${CVc[t]}" opacity=".75"/>`; }); }
   const ln=(arr,mx,c)=>arr.length?`<polyline points="${arr.map((v,k)=>`${3+k*bw+bw/2},${H-4-(H-12)*Math.min(1,v/mx)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="1.8"/>`:'';
-  const mini=`<svg viewBox="0 0 ${W} ${H}" class="cv" data-tip="${('<b>Vettori di allenamento</b><br>Barre: km per tipo (reali, da log)<br><span style=&quot;color:#6f9bd1&quot;>●</span> curva di tenuta · <span style=&quot;color:#f59e0b&quot;>●</span> curva del ritmo').replace(/"/g,'&quot;')}">${bars}${r.nLog>=1?ln(r.vec.ten,45,'#6f9bd1')+ln(r.vec.sIdx,100,'#f59e0b'):''}</svg>`;
-  return `<div class="ptiles">${tiles}</div>${mini}<div class="pt-s" style="margin-top:.1rem">${r.nLog>=1?'km per tipo (barre) · tenuta <span style="color:#6f9bd1">●</span> · ritmo <span style="color:#f59e0b">●</span>':'km per tipo · curve dal primo log'}</div>`;
+  const mini=`<svg viewBox="0 0 ${W} ${H}" class="cv" data-tip="${('<b>Vettori di allenamento</b><br>Ogni barra è una settimana del piano: altezza = km reali registrati nel log, divisi per tipo (facile, medio, ripetute, lungo, test)<br><span style=&quot;color:#6f9bd1&quot;>●</span> curva di tenuta · <span style=&quot;color:#f59e0b&quot;>●</span> curva del ritmo').replace(/"/g,'&quot;')}">${bars}${r.nLog>=1?ln(r.vec.ten,45,'#6f9bd1')+ln(r.vec.sIdx,100,'#f59e0b'):''}</svg>`;
+  return `<div class="ptiles">${tiles}</div>${mini}<div class="pt-s" style="margin-top:.1rem">${r.nLog>=1?'1 barra = 1 settimana, km reali dal log per tipo: <span style="color:#7fa893">■</span> facile <span style="color:#c0a672">■</span> medio <span style="color:#9a92b8">■</span> ripetute <span style="color:#b27d88">■</span> lungo <span style="color:#6aa8a4">■</span> test · linee: tenuta <span style="color:#6f9bd1">●</span> ritmo <span style="color:#f59e0b">●</span>':'1 barra = 1 settimana · curve dal primo log'}</div>`;
 }
 function coachGauges(R){
   return R.map(r=>{
@@ -1590,7 +1595,7 @@ function coachGauges(R){
     return `<div class="coach-card gcard" data-open="${r.pid}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${r.name}</b><span style="font-size:.7rem;color:var(--txt3)">${r.label} · ${!r.started?'non iniziato':r.finished?'concluso':'W'+(r.wi+1)+'/'+r.N}</span></div>${r.result?`<div style="margin:.35rem 0 .1rem">${coachResultHtml(r,true)}</div>`:''}
       <div class="gauges">${coachGauge(r.adh,0,100,70,85,r.adh==null?'—':r.adh+'%','Aderenza','sessioni svolte / previste')}
       ${coachGauge(vol,0,130,70,90,vol==null?'—':vol+'%','Volume',`km fatti / km previsti finora, cross incluso (0,1 km/min) (${Math.round(r.kmSchedDone+r.kmOff)} su ${Math.round(r.kmSchedPlan)}${r.kmOff>0?', di cui '+Math.round(r.kmOff)+' fuori piano':''})`)}
-      ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div>${coachPerf(r)}</div>`;
+      ${coachGauge(rd,80,110,96,100,rd==null?'—':rd+'%','Obiettivo','obiettivo / stima del modello (≥100% = in linea)')}</div>${coachPerf(r)}${coachCurveBlock(r)}</div>`;
   }).join('');
 }
 function coachScores(r){
@@ -1641,6 +1646,52 @@ function coachCombo(R){
     <select class="text-input" style="width:auto;padding:.25rem .6rem;font-size:.8rem" onchange="coachSetCombo(this.value)">${opts}</select></div>
     <div class="cleg-row">${leg}</div>
     <svg viewBox="0 0 ${W} ${H}" class="cv" id="cCombo">${gl}${xl}${bars}${pl}${cols}${ln(r.vec.ten,45,'#6f9bd1')}${ln(r.vec.sIdx,100,'#f59e0b')}</svg></div>`;
+}
+// Curve di forma e vettori per atleta (come la vista "Curve e vettori" del piano), con predizione dai log
+function coachCurveSvg(r){
+  const c=r.cvd; if(!c||!c.days) return '<div style="color:var(--txt3);font-size:.78rem">Dati non disponibili</div>';
+  const W=640,H=330,L=44,Rr=10,T=22,gap=44,ph=(H-T-26-gap)/2, x0=L,x1=W-Rr, n=c.days;
+  const X=d=>x0+(d+.5)/n*(x1-x0), p1={t:T,h:ph}, p2={t:T+ph+gap,h:ph};
+  const gm=c.goalMp, pMin=gm*0.985, pMax=gm*1.075, tmax=46, rk=r.rk;
+  const Y1=v=>p1.t+p1.h-(Math.min(tmax,Math.max(0,v))/tmax)*p1.h;
+  const Y2=v=>p2.t+p2.h-((pMax-Math.min(pMax,Math.max(pMin,v)))/(pMax-pMin))*p2.h;
+  const txt='var(--txt2)', mut='var(--txt3)', acc='var(--accent)', has=r.nLog>=1, td=Math.max(-1,Math.min(n-1,c.today));
+  let o='';
+  for(let w=0;w<r.N;w++){ const xa=x0+w*7/n*(x1-x0), ww=7/n*(x1-x0); if(w%2===0) o+=`<rect x="${xa}" y="${p1.t}" width="${ww}" height="${p1.h}" fill="var(--b1)" opacity=".3"/><rect x="${xa}" y="${p2.t}" width="${ww}" height="${p2.h}" fill="var(--b1)" opacity=".3"/>`;
+    if(w%2===0||r.N<=10) o+=`<text x="${xa+ww/2}" y="${H-10}" font-size="9" text-anchor="middle" fill="${mut}">W${w+1}</text>`; }
+  [[p1,'Tenuta (km a ritmo gara)'],[p2,'Ritmo potenziale (min/km'+(Math.abs(rk-42.195)>.01?', equiv. maratona':'')+')']].forEach(([p,l])=>{ o+=`<rect x="${x0}" y="${p.t}" width="${x1-x0}" height="${p.h}" fill="none" stroke="var(--b1)"/><text x="${x0+6}" y="${p.t-7}" font-size="10" fill="${mut}">${l}</text>`; });
+  [0,10,20,30,40].forEach(v=>{ o+=`<line x1="${x0}" x2="${x1}" y1="${Y1(v)}" y2="${Y1(v)}" stroke="var(--b1)" opacity=".6"/><text x="${x0-5}" y="${Y1(v)+3}" font-size="9" text-anchor="end" fill="${mut}">${v}</text>`; });
+  [gm,gm*1.02,gm*1.04,gm*1.06].forEach(v=>{ o+=`<line x1="${x0}" x2="${x1}" y1="${Y2(v)}" y2="${Y2(v)}" stroke="var(--b1)" opacity=".6"/><text x="${x0-5}" y="${Y2(v)+3}" font-size="9" text-anchor="end" fill="${mut}">${fmtPace(Math.round(v))}</text>`; });
+  const lt=Math.min(tmax,rk);
+  o+=`<line x1="${x0}" x2="${x1}" y1="${Y1(lt)}" y2="${Y1(lt)}" stroke="${acc}" stroke-dasharray="5 4"/><text x="${x1-3}" y="${Y1(lt)-4}" font-size="9" text-anchor="end" fill="${acc}">${fmtRaceKm(rk)} km</text>`;
+  o+=`<line x1="${x0}" x2="${x1}" y1="${Y2(gm)}" y2="${Y2(gm)}" stroke="${acc}" stroke-dasharray="5 4"/><text x="${x1-3}" y="${Y2(gm)-4}" font-size="9" text-anchor="end" fill="${acc}">obiettivo</text>`;
+  const pts=(arr,fy,a,b)=>{ let s=''; for(let d=Math.max(0,a);d<=Math.min(n-1,b);d++) s+=(s?' ':'')+X(d).toFixed(1)+','+fy(arr[d]).toFixed(1); return s; };
+  // piano (riferimento)
+  o+=`<polyline points="${pts(c.tenP,Y1,0,n-1)}" fill="none" stroke="${mut}" stroke-width="1" stroke-dasharray="2 3"/><polyline points="${pts(c.paceP,Y2,0,n-1)}" fill="none" stroke="${mut}" stroke-width="1" stroke-dasharray="2 3"/>`;
+  if(has){
+    o+=`<polyline points="${pts(c.ten,Y1,0,td)}" fill="none" stroke="${txt}" stroke-width="2.2"/><polyline points="${pts(c.pace,Y2,0,td)}" fill="none" stroke="${txt}" stroke-width="2.2"/>`;
+    o+=`<polyline points="${pts(c.ten,Y1,Math.max(0,td),n-1)}" fill="none" stroke="${acc}" stroke-width="2.2" stroke-dasharray="6 4"/><polyline points="${pts(c.pace,Y2,Math.max(0,td),n-1)}" fill="none" stroke="${acc}" stroke-width="2.2" stroke-dasharray="6 4"/>`;
+    if(td>=0&&td<n){ const xt=X(td); o+=`<line x1="${xt}" x2="${xt}" y1="${T}" y2="${T+ph*2+gap}" stroke="${acc}" stroke-dasharray="2 3"/><text x="${xt+3}" y="${T+10}" font-size="9" fill="${acc}">oggi</text>`; }
+  } else { o+=`<text x="${(x0+x1)/2}" y="${(T+T+ph*2+gap)/2}" font-size="11" text-anchor="middle" fill="${mut}">curve dal primo log</text>`; }
+  // vettori
+  const ar=has?c.ar:[]; const perDay={}; ar.forEach(a=>{ (perDay[a.d]=perDay[a.d]||[]).push(a); });
+  Object.keys(perDay).forEach(di=>{ const L_=perDay[di]; L_.forEach((a,ix)=>{
+    const x=X(+di)+(ix-(L_.length-1)/2)*3, col=a.m?'#888':(CV_COL[a.t]||'#999');
+    const lenE=Math.min(p1.h*0.5,a.e/46*p1.h*2.2), lenS=Math.min(p2.h*0.5,(a.s*0.07*gm/100)/(pMax-pMin)*p2.h*2.2);
+    const tip=(`<b>${DAYS_L[(+di)%7]} · W${Math.floor(+di/7)+1}</b><br>${CV_LBL[a.t]||a.t} ${Math.round(a.km*10)/10} km${a.l?' (km del log)':''}${a.m?' · <i>non fatta</i>':''}<br>Tenuta +${a.e.toFixed(1)} km · ritmo +${a.s.toFixed(1)} pt`).replace(/"/g,'&quot;');
+    const one=(y0,len)=>len>2?`<g data-tip="${tip}"><line x1="${x}" x2="${x}" y1="${y0}" y2="${y0-len}" stroke="${col}" stroke-width="1.5"${a.m?' stroke-dasharray="2 2"':''}/><path d="M${x},${y0-len} l-3,5 l6,0 z" fill="${col}"/><line x1="${x}" x2="${x}" y1="${y0}" y2="${y0-len}" stroke="transparent" stroke-width="7"/></g>`:'';
+    o+=one(Y1(c.ten[+di]),lenE)+one(Y2(c.pace[+di]),lenS); }); });
+  return `<svg viewBox="0 0 ${W} ${H}" class="cv" style="width:100%;height:auto">${o}</svg>`;
+}
+function coachCurveLegend(){
+  const leg=Object.keys(CV_COL).map(k=>`<span style="display:inline-flex;align-items:center;gap:.3rem;font-size:.66rem;color:var(--txt2)"><i style="width:8px;height:8px;border-radius:2px;background:${CV_COL[k]};display:inline-block"></i>${CV_LBL[k]}</span>`).join(' ');
+  return `<div style="display:flex;gap:.7rem;flex-wrap:wrap;margin:-.2rem 0 .6rem">${leg}<span style="font-size:.66rem;color:var(--txt3)">curve di forma sotto ogni atleta · linea piena = log · tratteggio azzurro = predizione · puntinato = piano · ogni freccia è una sessione</span></div>`;
+}
+function coachCurveBlock(r){
+  const T_h=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=Math.round(sec%60);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');};
+  const c=r.cvd, short=Math.abs(r.rk-42.195)>.01, last=c&&r.nLog>=1?{ten:c.ten[c.days-2]??c.ten[c.days-1],pace:c.pace[c.days-2]??c.pace[c.days-1]}:null;
+  const estTxt=(r.est&&r.nLog>=1)?(short?fmtRaceT(riegel(r.est,42.195,r.rk)):T_h(r.est)):null;
+  return `<div style="margin-top:.7rem;border-top:1px solid var(--b1);padding-top:.5rem"><div style="font-size:.72rem;color:var(--txt2);margin-bottom:.2rem">Curve di forma · ${last?`tenuta prevista <b style="color:var(--txt)">${last.ten.toFixed(0)} km</b> · ritmo ${fmtPace(Math.round(last.pace))}/km${estTxt?` · stima <b style="color:var(--txt)">${estTxt}</b>`:''}`:'nessun log: curve dal primo log'}</div>${coachCurveSvg(r)}</div>`;
 }
 function renderCoach(){
   const R=coachRows(), pal=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
@@ -1752,7 +1803,7 @@ function renderCoach(){
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
       <div class="coach-card"><div class="cc-t">Avvicinamento al target <span class="cc-h">% del target raggiunto · media di velocità e km/tenuta · clic per aprire</span></div>${tgtSvg}</div>
       <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">dal più al meno performante · clic per aprire</span></div>
-      <div class="gauge-grid">${coachGauges(tg.map(x=>x.r))}</div>
+      ${coachCurveLegend()}<div class="gauge-grid">${coachGauges(tg.map(x=>x.r))}</div>
       <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Profilo delle qualità <span class="cc-h">passa sui punti · usa i nomi della legenda sotto per nascondere</span></div><div class="cleg-row">${legend}</div>${coachRadar(R,pal)}</div>
       <div class="coach-grid" style="margin-top:1rem">
         <div class="coach-card"><div class="cc-t">Stato degli atleti</div>${donut}</div>
@@ -7354,6 +7405,100 @@ function renderMindset(){
 store = loadStore();   // carica localStorage come fallback
 try{ window._planView=localStorage.getItem('mf_planView')||'weeks'; }catch(e){}
 syncFromFirebase();    // Firebase carica i dati e poi chiama renderProfiles()
+</script>
+<style>
+#chatFab{position:fixed;right:.8rem;bottom:.8rem;z-index:260;width:46px;height:46px;border-radius:50%;border:1px solid var(--b2);background:var(--surf);color:var(--txt);font-size:1.3rem;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#chatFab:hover{border-color:var(--accent)}
+#chatBadge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#f87171;color:#fff;font-size:.65rem;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 4px}
+#chatPanel{position:fixed;right:.8rem;bottom:4.2rem;z-index:261;width:min(360px,calc(100vw - 1.6rem));height:min(470px,calc(100dvh - 6rem));background:var(--surf);border:1px solid var(--b2);border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.55);display:none;flex-direction:column;overflow:hidden}
+#chatPanel.open{display:flex}
+.chat-hd{padding:.6rem .8rem;border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:.5rem}
+.chat-hd b{font-size:.88rem}.chat-hd span{font-size:.64rem;color:var(--txt3);flex:1;line-height:1.3}
+.chat-x{background:none;border:none;color:var(--txt3);font-size:1.1rem;cursor:pointer}
+#chatList{flex:1;overflow-y:auto;padding:.6rem .7rem;display:flex;flex-direction:column;gap:.35rem;-webkit-overflow-scrolling:touch}
+.chat-day{align-self:center;font-size:.62rem;color:var(--txt3);margin:.3rem 0 .1rem}
+.chat-m{max-width:82%;padding:.4rem .6rem;border-radius:10px;background:rgba(255,255,255,.06);font-size:.8rem;line-height:1.4;word-break:break-word;white-space:pre-wrap}
+.chat-m.me{align-self:flex-end;background:color-mix(in srgb,var(--accent) 28%,transparent)}
+.chat-m .cn{display:block;font-size:.62rem;font-weight:700;color:var(--accent);margin-bottom:.1rem}
+.chat-m .ct{display:block;font-size:.58rem;color:var(--txt3);text-align:right;margin-top:.1rem}
+.chat-ft{border-top:1px solid var(--b1);padding:.5rem;display:flex;flex-direction:column;gap:.35rem}
+.chat-ft .row{display:flex;gap:.4rem}
+.chat-ft input,.chat-ft textarea{flex:1;background:var(--bg);border:1px solid var(--b1);border-radius:8px;color:var(--txt);padding:.4rem .55rem;font-size:.82rem;font-family:inherit}
+.chat-ft textarea{resize:none;height:2.4rem}
+.chat-ft button{border:none;border-radius:8px;background:var(--accent);color:#fff;padding:0 .9rem;font-weight:600;cursor:pointer}
+.chat-note{font-size:.62rem;color:#f59e0b;padding:.2rem .8rem 0}
+</style>
+<button id="chatFab" onclick="chatToggle()" title="Chat">💬<span id="chatBadge"></span></button>
+<div id="chatPanel">
+  <div class="chat-hd"><b>💬 Chat</b><span>I messaggi si cancellano dopo 7 giorni</span><button class="chat-x" onclick="chatToggle()">✕</button></div>
+  <div class="chat-note" id="chatNote"></div>
+  <div id="chatList"></div>
+  <div class="chat-ft">
+    <input id="chatName" placeholder="Il tuo nome" maxlength="30" onchange="chatSaveName()">
+    <div class="row"><textarea id="chatIn" placeholder="Scrivi un messaggio…" maxlength="500" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatSend();}"></textarea><button onclick="chatSend()">Invia</button></div>
+  </div>
+</div>
+<script>
+// ── CHAT: messaggi su Firebase (chat/), cancellati dopo 7 giorni ──
+const CHAT_TTL=7*864e5; let CHAT={msgs:{},open:false,attached:false,err:''};
+const chatEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const chatMe=()=>{ try{ return localStorage.getItem('mfv3_chat_name')||''; }catch(e){ return ''; } };
+function chatSaveName(){ try{ localStorage.setItem('mfv3_chat_name',(document.getElementById('chatName').value||'').trim().slice(0,30)); }catch(e){} chatRender(); }
+function chatLocalLoad(){ try{ return JSON.parse(localStorage.getItem('mfv3_chat')||'{}'); }catch(e){ return {}; } }
+function chatAlive(o){ const now=Date.now(),r={}; Object.entries(o||{}).forEach(([k,m])=>{ if(m&&m.text&&now-m.ts<CHAT_TTL) r[k]=m; }); return r; }
+async function chatPurge(raw){
+  const now=Date.now(); const old=Object.keys(raw||{}).filter(k=>!raw[k]||!raw[k].ts||now-raw[k].ts>=CHAT_TTL);
+  if(!old.length) return;
+  if(_db&&_dbRef){ try{ const FB=await msFB(); old.forEach(k=>FB.set(FB.ref(_db,'chat/'+k),null)); }catch(e){} }
+  const L=chatLocalLoad(); let ch=false; old.forEach(k=>{ if(k in L){ delete L[k]; ch=true; } }); if(ch){ try{ localStorage.setItem('mfv3_chat',JSON.stringify(L)); }catch(e){} }
+}
+async function chatAttach(){
+  if(CHAT.attached) return; if(!_db||!_dbRef) return;
+  CHAT.attached=true;
+  try{
+    const FB=await msFB();
+    FB.onValue(FB.ref(_db,'chat'),snap=>{ const raw=snap.val()||{}; CHAT.err=''; CHAT.msgs=chatAlive(raw); chatPurge(raw); chatRender(); },
+      ()=>{ CHAT.err='Chat condivisa non accessibile: controlla le regole del database Firebase (percorso chat). I messaggi restano solo su questo dispositivo.'; chatRender(); });
+  }catch(e){ CHAT.attached=false; }
+}
+function chatAll(){ const L=chatAlive(chatLocalLoad()); return {...L,...CHAT.msgs}; }
+function chatRender(){
+  const list=document.getElementById('chatList'), badge=document.getElementById('chatBadge'); if(!list) return;
+  const me=chatMe(), all=Object.entries(chatAll()).sort((a,b)=>a[1].ts-b[1].ts).slice(-200);
+  const seen=+(localStorage.getItem('mfv3_chat_seen')||0);
+  const unread=all.filter(([,m])=>m.ts>seen&&m.from!==me).length;
+  badge.style.display=(!CHAT.open&&unread)?'flex':'none'; badge.textContent=unread>9?'9+':unread;
+  document.getElementById('chatNote').textContent=CHAT.err||(_db?'':'Offline: i messaggi restano su questo dispositivo.');
+  if(!CHAT.open) return;
+  let h='', day='';
+  all.forEach(([k,m])=>{ const d=new Date(m.ts), dd=d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'});
+    if(dd!==day){ day=dd; h+=`<div class="chat-day">${dd}</div>`; }
+    h+=`<div class="chat-m${m.from===me?' me':''}"><span class="cn">${chatEsc(m.from||'—')}</span>${chatEsc(m.text)}<span class="ct">${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</span></div>`; });
+  const atEnd=list.scrollHeight-list.scrollTop-list.clientHeight<80;
+  list.innerHTML=h||'<div class="chat-day">Nessun messaggio</div>'; if(atEnd) list.scrollTop=list.scrollHeight;
+  try{ localStorage.setItem('mfv3_chat_seen',String(Date.now())); }catch(e){}
+}
+function chatToggle(){
+  CHAT.open=!CHAT.open; const p=document.getElementById('chatPanel'); p.classList.toggle('open',CHAT.open);
+  if(CHAT.open){
+    const n=document.getElementById('chatName'); if(!n.value){ n.value=chatMe()||((typeof store!=='undefined'&&store[activePid]&&athKey(store[activePid]))||''); }
+    chatAttach(); chatRender(); const l=document.getElementById('chatList'); l.scrollTop=l.scrollHeight; setTimeout(()=>document.getElementById('chatIn').focus(),50);
+  } else chatRender();
+}
+async function chatSend(){
+  const inp=document.getElementById('chatIn'), nm=(document.getElementById('chatName').value||'').trim().slice(0,30), text=inp.value.trim().slice(0,500);
+  if(!nm){ showToast('Scrivi il tuo nome',true); document.getElementById('chatName').focus(); return; }
+  if(!text) return; chatSaveName();
+  const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), m={from:nm,text,ts:Date.now()};
+  inp.value='';
+  let ok=false;
+  if(_db&&_dbRef){ try{ const FB=await msFB(); await FB.set(FB.ref(_db,'chat/'+id),m); ok=true; }catch(e){} }
+  if(!ok){ const L=chatLocalLoad(); L[id]=m; try{ localStorage.setItem('mfv3_chat',JSON.stringify(L)); }catch(e){} }
+  else CHAT.msgs[id]=m;
+  chatRender(); const l=document.getElementById('chatList'); l.scrollTop=l.scrollHeight;
+}
+(function(){ let n=0; const t=setInterval(()=>{ n++; if(_db&&_dbRef){ clearInterval(t); chatAttach(); } else if(n>40) clearInterval(t); },750); chatRender();
+  setInterval(()=>{ chatRender(); const all=chatAll(); chatPurge({...chatLocalLoad(),...CHAT.msgs}); },3600e3); })();
 </script>
 </body>
 </html>
