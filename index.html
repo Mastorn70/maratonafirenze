@@ -4382,6 +4382,7 @@ function openLog(key,wi,day){
     </div>
 
     <div class="modal-actions">
+      ${existing&&existing.completed?`<button class="modal-btn cancel" onclick="showLogFeedback('${key}',${wi},${day},null,false)">💬 Commento</button>`:''}
       ${existing?`<button class="modal-btn danger" onclick="deleteLog('${key}')">Elimina</button>`:''}
       ${existing?`<button class="modal-btn cancel" onclick="addExtraSession('${key}',${wi},${day})">＋ Altra sessione</button>`:''}
       <button class="modal-btn cancel" onclick="closeModal()">Annulla</button>
@@ -4445,6 +4446,94 @@ function slotFromDate(str){
   const wi=Math.floor(diff/7), day=((diff%7)+7)%7;
   return (diff>=0&&wi<plan.length)?{wi,day,key:`w${wi}_d${day}`}:null;
 }
+// ═══════════════════════════════════════════════════════════════
+// COMMENTO AI LOG: analisi del ritmo vs previsto, spiegazione, consigli e lettura vocale
+// ═══════════════════════════════════════════════════════════════
+const FB_TIPS={
+  rep:['Tieni il ritmo prescritto su tutte le ripetute: l\'ultima deve costare quanto la prima, non di più.','Rispetta il recupero tra le ripetute: è lui che ti permette di rifare lo stesso ritmo.','Riscaldamento di almeno 15 minuti con 3–4 allunghi prima delle ripetute: la prima ripetuta sarà molto più precisa.'],
+  medio:['Nel medio parti 5–10 secondi più piano del ritmo e chiudi uguale: se finisci stremato hai sbagliato il ritmo di partenza.','Un medio ben fatto lo finisci con la sensazione di averne ancora un po\': è lì che costruisci la tenuta.'],
+  lungo:['Nel lungo il ritmo conta meno del tempo in piedi: parti piano, mangia e bevi a intervalli regolari.','Se il lungo è facile, nell\'ultimo terzo puoi avvicinarti al ritmo gara; non prima.'],
+  easy:['I giorni facili servono ad assorbire il lavoro: se riesci a parlare in frasi complete sei nel ritmo giusto.','Meglio 10 secondi troppo piano che 10 troppo forte: la qualità si fa nelle sedute di qualità.'],
+  test:['Nella gara test prova alimentazione, scarpe e ritmo di partenza: è una prova generale, non una gara da vincere.']
+};
+function fbPaceSec(e){ let ps=parsePaceToSec(e.pace); if(!ps){ const t=parseAnyTime(e.time), k=num(e.km); if(t>0&&k>0) ps=t/k; } return ps||0; }
+function fbEstimate(){ try{ const cs=curveSeries('real'); const last=cs.out[cs.days-2]||cs.out[cs.out.length-1]; return predictedTime(last); }catch(e){ return null; } }
+function fbBuild(entry,wi,day,estBefore){
+  const x=(plan[wi]&&plan[wi].sessions.find(q=>q.day===day))||null;
+  if(!entry||!entry.completed) return null;
+  const type=x?x.type:'easy', meta=SESS_META[type]||SESS_META.easy, out={tone:'info',head:'',why:[],tip:'',items:[]};
+  const km=num(entry.km), isRun=!entry.activity||entry.activity==='corsa';
+  const ps=isRun?fbPaceSec(entry):0, ex=(x&&['rep','medio','test','lungo','easy'].includes(type))?expectedPace(x):0;
+  const feel=+entry.feel||3, hr=num(entry.hr);
+  if(!isRun){
+    out.head=`Hai registrato ${(ACT_SCALE[entry.activity]||{}).l||'un\'altra attività'}: conta nel volume con la scala di equivalenza, ma non cambia la stima dei ritmi.`;
+    out.tip='Le attività alternative sono ottime per recuperare mantenendo l\'aerobico, senza impatto sulle articolazioni.';
+    return out;
+  }
+  const lbl=meta.label||type;
+  if(ps&&ex){
+    const d=ps-ex, r=ps/ex-1, ad=Math.abs(Math.round(d)), tol={rep:.015,medio:.02,test:.03,lungo:.03,easy:.04}[type]||.03, big={rep:.04,medio:.05,test:.06,lungo:.06,easy:.08}[type]||.06;
+    if(Math.abs(r)<=tol){ out.tone='good'; out.head=`${lbl}: ritmo ${fmtPace(Math.round(ps))}/km, praticamente quello previsto (${fmtPace(Math.round(ex))}/km). Esecuzione precisa.`;
+      out.why.push('Rispettare il ritmo prescritto significa dare al corpo lo stimolo giusto: né troppo poco da non adattarsi, né troppo da accumulare fatica inutile.'); }
+    else if(r<0){
+      if(type==='easy'){ out.tone='warn'; out.head=`Facile troppo veloce: ${fmtPace(Math.round(ps))}/km contro ${fmtPace(Math.round(ex))}/km previsti (${ad} s/km più forte).`;
+        out.why.push('I giorni facili servono a recuperare e a costruire la base aerobica. Correndo più forte trasformi un giorno di recupero in una seduta media: la fatica si accumula e le sedute di qualità peggiorano.'); }
+      else if(r<-big){ out.tone='warn'; out.head=`${lbl} molto più forte del previsto: ${fmtPace(Math.round(ps))}/km contro ${fmtPace(Math.round(ex))}/km (${ad} s/km in meno).`;
+        out.why.push(type==='rep'?'Ripetute troppo forti: il lattato sale più del necessario, la qualità cala nelle ultime ripetute e la fatica residua (48–72 h) si porta dietro il lungo e le sedute dopo. Lo stimolo che cerchiamo è un ritmo preciso, non il più veloce possibile.'
+          :type==='lungo'?'Un lungo troppo veloce consuma più glicogeno e lascia più fatica, ma non costruisce più tenuta: il suo scopo è tempo sulle gambe a ritmo moderato.'
+          :'Un medio così veloce diventa di fatto una seduta di soglia dura: più fatica, meno lavoro specifico a ritmo gara.');
+        out.why.push('Se invece ti sentivi bene è un segnale positivo di forma: lo registro nel modello e la stima gara si aggiorna.'); }
+      else { out.tone='good'; out.head=`${lbl} un po\' più forte del previsto: ${fmtPace(Math.round(ps))}/km (${ad} s/km in meno). Buon segnale.`;
+        out.why.push('Andare leggermente più forte indica che la forma sta crescendo. Non spingere oltre: il beneficio sta nel ritmo prescritto, non nel superarlo; il margine usalo per recuperare meglio.'); }
+    } else {
+      if(r>big){ out.tone='warn'; out.head=`${lbl} più lento del previsto: ${fmtPace(Math.round(ps))}/km contro ${fmtPace(Math.round(ex))}/km (+${ad} s/km).`;
+        out.why.push('Cause frequenti: fatica accumulata, poco recupero o sonno, caldo e vento, percorso con salite, partenza troppo prudente o mancato riscaldamento.');
+        out.why.push('Una seduta lenta non è un problema; se succede per 2–3 volte di fila conviene alleggerire un giorno e controllare alimentazione e sonno. Il modello ne tiene conto nella stima gara.'); }
+      else { out.tone='info'; out.head=`${lbl} leggermente più lento del previsto: ${fmtPace(Math.round(ps))}/km (+${ad} s/km). Nella norma.`;
+        out.why.push('Piccole differenze dipendono da fondo, meteo e condizione del giorno: non serve correggere nulla.'); }
+    }
+  } else {
+    out.head=`${lbl} registrato${km>0?`: ${Math.round(km*10)/10} km`:''}. ${ex?'Inserisci il ritmo per avere un commento sul passo.':''}`;
+  }
+  // chilometri rispetto al piano
+  if(x&&x.km>0&&km>0&&type!=='rest'){ const q=km/x.km;
+    if(q>1.15){ out.items.push(`Hai corso ${Math.round((km-x.km)*10)/10} km in più del previsto (+${Math.round((q-1)*100)}%). Aumentare il volume di colpo è una delle cause principali di infortunio: tieni la settimana entro circa il +10%.`); if(out.tone==='good') out.tone='info'; }
+    else if(q<.8){ out.items.push(`Hai fatto ${Math.round((x.km-km)*10)/10} km in meno del previsto (−${Math.round((1-q)*100)}%). Va bene se è stata una scelta di recupero, ma la tenuta si costruisce sui km: se puoi, recuperali nei prossimi giorni senza forzare.`); } }
+  if(feel<=2){ out.items.push('Hai segnato una sensazione bassa: oggi priorità al recupero (sonno, idratazione, carboidrati). Se resta così per qualche giorno valuta un giorno di riposo in più.'); if(out.tone==='good') out.tone='info'; }
+  else if(feel>=4&&out.tone==='good') out.items.push('Ottime sensazioni: giornata di forma, vale la pena ricordare cosa hai fatto prima (sonno, cibo, riposo).');
+  if(hr>0&&type==='easy'&&hr>165) out.items.push('Frequenza cardiaca alta per un giorno facile: rallenta un po\' o controlla la fatica.');
+  // stima gara prima/dopo
+  try{ const after=fbEstimate(); if(estBefore&&after){ const d=Math.round(after-estBefore); if(Math.abs(d)>=5){ const fm=t=>{ const h=Math.floor(t/3600),m=Math.floor(t%3600/60),sx=Math.round(t%60); return h+':'+String(m).padStart(2,'0')+':'+String(sx).padStart(2,'0'); };
+      out.items.push(`Con questo allenamento la stima del modello per la gara passa da ${fm(estBefore)} a ${fm(after)} (${d<0?'−':'+'}${Math.abs(d)} s). È una stima indicativa.`); } } }catch(e){}
+  const tips=FB_TIPS[type]||FB_TIPS.easy; out.tip=tips[(wi+day)%tips.length];
+  return out;
+}
+function fbSpeakText(o){ const strip=t=>String(t).replace(/<[^>]+>/g,'').replace(/ s\/km/g,' secondi al chilometro').replace(/(\d+):(\d\d)\/km/g,'$1 minuti e $2 al chilometro').replace(/\/km/g,' al chilometro').replace(/\s+/g,' '); return strip([o.head,...o.why,...o.items,'Consiglio: '+o.tip].join(' ')); }
+function fbSpeak(text){
+  if(!('speechSynthesis' in window)){ showToast('Voce non supportata da questo browser',true); return; }
+  const ss=window.speechSynthesis; if(ss.speaking){ ss.cancel(); return; }
+  const u=new SpeechSynthesisUtterance(text); u.lang='it-IT'; u.rate=1; u.pitch=1;
+  const v=ss.getVoices().find(v=>/^it/i.test(v.lang)); if(v) u.voice=v; ss.cancel(); ss.speak(u);
+}
+function fbAuto(){ try{ return localStorage.getItem('mfv3_voice_auto')==='1'; }catch(e){ return false; } }
+function fbSetAuto(v){ try{ localStorage.setItem('mfv3_voice_auto',v?'1':'0'); }catch(e){} }
+function showLogFeedback(key,wi,day,estBefore,speakNow){
+  const e=store[activePid]&&store[activePid].log&&store[activePid].log[key]; const o=fbBuild(e,wi,day,estBefore); if(!o) return false;
+  window._fbText=fbSpeakText(o);
+  const col={good:'#22c55e',warn:'#f59e0b',info:'var(--accent)'}[o.tone];
+  el('modalBox').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem"><div style="font-size:1rem;font-weight:700">💬 Commento all'allenamento</div><button class="chat-x" onclick="window.speechSynthesis&&speechSynthesis.cancel();closeModal()">✕</button></div>
+    <div style="border-left:3px solid ${col};padding:.1rem .8rem;margin-bottom:.7rem"><div style="font-size:.9rem;font-weight:600;line-height:1.45">${o.head}</div></div>
+    ${o.why.map(t=>`<p style="font-size:.82rem;color:var(--txt2);line-height:1.55;margin:.4rem 0">${t}</p>`).join('')}
+    ${o.items.map(t=>`<p style="font-size:.8rem;color:var(--txt2);line-height:1.5;margin:.4rem 0">• ${t}</p>`).join('')}
+    <div style="margin-top:.6rem;padding:.55rem .75rem;border:1px solid var(--b1);border-radius:6px;font-size:.8rem;line-height:1.5"><b style="color:var(--accent)">💡 Per migliorare</b><br>${o.tip}</div>
+    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.8rem"><button class="modal-btn save" style="flex:none;width:auto;padding:.5rem 1rem" onclick="fbSpeak(window._fbText)">🔊 Ascolta</button>
+      <label style="font-size:.74rem;color:var(--txt3);display:flex;gap:.35rem;align-items:center"><input type="checkbox" ${fbAuto()?'checked':''} onchange="fbSetAuto(this.checked)">Leggi sempre ad alta voce</label>
+      <button class="modal-btn cancel" style="flex:none;width:auto;padding:.5rem 1rem;margin-left:auto" onclick="window.speechSynthesis&&speechSynthesis.cancel();closeModal()">Chiudi</button></div>
+    <div style="font-size:.64rem;color:var(--txt3);margin-top:.5rem">Commento automatico basato su ritmo, km e sensazioni registrati: orientativo, non sostituisce il coach.</div>`;
+  el('modal').classList.remove('hidden');
+  if(speakNow||fbAuto()) fbSpeak(window._fbText);
+  return true;
+}
 function saveLog(key,wi,day){
   const completed=el('mCompleted').checked;
   const dateVal=el('mDate')?.value||slotDate(wi,day);
@@ -4483,9 +4572,12 @@ function saveLog(key,wi,day){
       showToast('Data fuori dal piano: il log resta sul giorno originale',true);
     }
   }
+  const estBefore=completed?fbEstimate():null;
   store[activePid].log[target]=entry;
   saveStore(store);
   closeModal();
+  let fbShown=false;
+  if(completed){ const tb=/^w(\d+)_d(\d+)/.exec(target); if(tb){ try{ fbShown=showLogFeedback(target,+tb[1],+tb[2],estBefore); }catch(e){ fbShown=false; } } }
   if(moved){ expandedWeek=moved.wi; showToast(`↪ Log spostato a W${moved.wi+1} · ${DAYS_L[moved.day]}`); }
   renderTab();
 }
