@@ -936,6 +936,7 @@ svg.cv{width:100%;height:auto;display:block}
       <div id="tab-dashboard" class="hidden"><div class="plan-wrap" id="dashContent"></div></div>
       <div id="tab-history"   class="hidden"><div class="plan-wrap" id="histContent"></div></div>
       <div id="tab-compare"   class="hidden"><div class="plan-wrap" id="cmpContent"></div></div>
+      <div id="tab-perf"      class="hidden"><div class="plan-wrap" id="perfContent"></div></div>
       <div id="tab-mindset"   class="hidden"><div class="plan-wrap" id="mindContent"></div></div>
     </main>
   </div>
@@ -2438,6 +2439,7 @@ function selectProfile(pid){
   renderTopbar();
   renderTab();
   setTimeout(()=>maybeAlertMissingKm(pid),350);
+  setTimeout(()=>{ try{ stravaAuto(); }catch(e){} },900);
 }
 
 function renderAthleteSidebar(){
@@ -2473,7 +2475,7 @@ function renderTopbar(){
     {l:'MP',z:'mp',c:'#fbbf24'},{l:'Soglia',z:'threshold',c:'#fbbf24'},
     {l:'Rep',z:'rep',c:'#a78bfa'},{l:'Facile',z:'easy',c:'#34d399'}
   ].map(({l,z,c})=>`<span class="zchip" style="border-color:${c}44;color:${c};background:${c}11">${l}: ${fmtPace(zz[z].lo)}–${fmtPace(zz[z].hi)}</span>`).join('');
-  const tabs=[['mindset','🧠 Visual Run'],['plan','📋'],['dashboard','📊'],['history','📝'],['compare','📈 Confronto']].map(([t,i])=>
+  const tabs=[['mindset','🧠 Visual Run'],['plan','📋'],['dashboard','📊'],['history','📝'],['compare','📈 Confronto'],['perf','🏅 Prestazioni']].map(([t,i])=>
     `<button class="tab-btn ${activeTab===t?'active':''}" onclick="switchTab('${t}')">${i}</button>`).join('');
   el('topbar').innerHTML=`
     <button class="back-btn" onclick="renderProfiles()">←</button>
@@ -2497,6 +2499,7 @@ function renderTopbar(){
         <button class="amenu-item" onclick="openPlanEditor()">🗓 Modifica Piano</button>
         <button class="amenu-item" onclick="editAthleteSettings();closeAthleteMenu()">✏️ Modifica impostazioni</button>
         <button class="amenu-item" onclick="openCalibration();closeAthleteMenu()">🎯 Calibrazione livello</button>
+        <button class="amenu-item" onclick="openImport()">📥 Importa allenamenti (Strava, Garmin…)</button>
         <button class="amenu-item" onclick="openRomaPlan();closeAthleteMenu()">🏁 Crea piano gara (qualsiasi distanza)</button>
           <button class="amenu-item" onclick="duplicateActiveProfile();closeAthleteMenu()">📄 Duplica piano su nuovo atleta</button>
         <button class="amenu-item" onclick="openBulkCalendar();closeAthleteMenu()">👥 Calendario per più atleti</button>
@@ -2591,7 +2594,7 @@ function switchTab(t){
 }
 
 function setActiveTabVisibility(){
-  ['plan','dashboard','history','compare','mindset'].forEach(tab=>{
+  ['plan','dashboard','history','compare','perf','mindset'].forEach(tab=>{
     const node=document.getElementById('tab-'+tab);
     if(node) node.classList.toggle('hidden',tab!==activeTab);
   });
@@ -2604,6 +2607,7 @@ function renderTab(){
   if(activeTab==='dashboard') renderDashboard();
   if(activeTab==='history')   renderHistory();
   if(activeTab==='compare')   renderCompare();
+  if(activeTab==='perf')      renderPerf();
   if(activeTab==='mindset')   msTabRender();
 }
 
@@ -4184,7 +4188,7 @@ function renderDashboard(){
     {label:'Sessioni Completate',val:completed.length+'',sub:`${skipped.length} saltate`,ring:null},
     {label:'Sensazione Media',val:avgFeel,sub:'su scala 1–5',ring:null},
     {label:'Miglior Ritmo',  val:bestPace,sub:'min/km (miglior corsa)',ring:null,mono:true},
-    {label:'Ritmo MP Attuale',val:fmtPace(zz.mp.lo),sub:goalDisp(p)+' obiettivo',ring:null,mono:true,color:'#6f9bd1'},
+    {label:isShortRace(p)?'Ritmo gara obiettivo':'Ritmo MP obiettivo',val:(isShortRace(p)?fmtPace(Math.round(raceGoalOf(p)/raceKmOf(p))):fmtPace(zz.mp.lo))+' /km',sub:'da tempo finale '+goalDisp(p)+(isShortRace(p)?' su '+fmtRaceKm(raceKmOf(p))+' km':' su 42,195 km'),ring:null,mono:true,color:'#6f9bd1'},
   ].map(s=>`
     <div class="stat-card">
       ${s.ring!==null?buildRing(s.ring,22,3.5,s.color||'#38bdf8',s.ring+'%'):'<div style="width:44px"></div>'}
@@ -4534,6 +4538,204 @@ function showLogFeedback(key,wi,day,estBefore,speakNow){
   if(speakNow||fbAuto()) fbSpeak(window._fbText);
   return true;
 }
+// ═══════════════════════════════════════════════════════════════
+// IMPORTAZIONE ALLENAMENTI: file GPX/TCX/FIT/CSV (Strava, Garmin, Coros, Suunto…) e sincronizzazione automatica Strava
+// ═══════════════════════════════════════════════════════════════
+const IMP={list:[],files:0};
+const FIT_SPORT={1:'corsa',2:'bici',5:'nuoto',11:'camminata',17:'camminata',10:'forza',4:'ellittica',15:'altro',12:'altro'};
+const STRAVA_ACT={Run:'corsa',TrailRun:'corsa',VirtualRun:'corsa',Ride:'bici',VirtualRide:'bici',GravelRide:'bici',MountainBikeRide:'bici',EBikeRide:'bici',Swim:'nuoto',Walk:'camminata',Hike:'camminata',Elliptical:'ellittica',WeightTraining:'forza',Workout:'forza',Crossfit:'forza'};
+const impLocalDate=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function impHaversine(a,b,c,d){ const R=6371000,t=x=>x*Math.PI/180,dl=t(c-a),dn=t(d-b),h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function impParseGPX(txt,name){
+  const x=new DOMParser().parseFromString(txt,'application/xml'), pts=[...x.getElementsByTagName('trkpt')]; if(!pts.length) return [];
+  let dist=0,mov=0,hrS=0,hrN=0,prev=null,first=null,lastT=null;
+  pts.forEach(p=>{ const la=+p.getAttribute('lat'), lo=+p.getAttribute('lon'), te=p.getElementsByTagName('time')[0], t=te?Date.parse(te.textContent):null;
+    const h=[...p.getElementsByTagName('*')].find(e=>/(^|:)hr$/i.test(e.nodeName)); if(h&&+h.textContent>0){ hrS+=+h.textContent; hrN++; }
+    if(prev&&t&&prev.t){ const dt=(t-prev.t)/1000, dd=impHaversine(prev.la,prev.lo,la,lo); if(dt>0&&(dt<=30||dd/dt>0.8)){ mov+=dt; dist+=dd; } /* oltre 30 s fermo = pausa, non contata */ }
+    if(t&&!first) first=t; if(t) lastT=t; prev={la,lo,t}; });
+  const typ=(x.getElementsByTagName('type')[0]||{}).textContent||'', nm=(x.getElementsByTagName('name')[0]||{}).textContent||name;
+  const act=/ride|cycl|bike/i.test(typ+nm)?'bici':/swim/i.test(typ)?'nuoto':/walk|hik/i.test(typ)?'camminata':'corsa';
+  if(!first||!(dist>0)) return [];
+  return [{date:impLocalDate(new Date(first)),km:dist/1000,sec:mov||((lastT-first)/1000),hr:hrN?Math.round(hrS/hrN):0,act,name:nm,src:name}];
+}
+function impParseTCX(txt,name){
+  const x=new DOMParser().parseFromString(txt,'application/xml'); const out=[];
+  [...x.getElementsByTagName('Activity')].forEach(a=>{
+    const sport=a.getAttribute('Sport')||'', id=(a.getElementsByTagName('Id')[0]||{}).textContent, laps=[...a.getElementsByTagName('Lap')];
+    let km=0,sec=0,hs=0,hn=0; laps.forEach(l=>{ const d=+((l.getElementsByTagName('DistanceMeters')[0]||{}).textContent||0), t=+((l.getElementsByTagName('TotalTimeSeconds')[0]||{}).textContent||0), h=l.getElementsByTagName('AverageHeartRateBpm')[0]; km+=d/1000; sec+=t; if(h){ const v=+(h.getElementsByTagName('Value')[0]||{}).textContent; if(v>0){ hs+=v*t; hn+=t; } } });
+    if(!id||!(km>0&&sec>0)) return;
+    const act=/bik/i.test(sport)?'bici':/run/i.test(sport)?'corsa':/swim/i.test(sport)?'nuoto':/walk/i.test(sport)?'camminata':'altro';
+    out.push({date:impLocalDate(new Date(id)),km,sec,hr:hn?Math.round(hs/hn):0,act,name:sport||name,src:name});
+  }); return out;
+}
+function impParseFIT(buf,name){
+  const dv=new DataView(buf), hs=dv.getUint8(0); if(hs<12||String.fromCharCode(dv.getUint8(8),dv.getUint8(9),dv.getUint8(10),dv.getUint8(11))!=='.FIT') return [];
+  const end=Math.min(buf.byteLength,hs+dv.getUint32(4,true)); let pos=hs; const defs={}, sess=[];
+  const rd=(sz,le,bt)=>{ if(sz===1) return dv.getUint8(pos); if(sz===2) return dv.getUint16(pos,le); if(sz===4) return dv.getUint32(pos,le); return null; };
+  while(pos<end){
+    const h=dv.getUint8(pos++);
+    if(h&0x80){ const lt=(h>>5)&3, d=defs[lt]; if(!d) break; pos+=d.size; continue; }
+    const lt=h&15;
+    if(h&0x40){ pos++; const le=dv.getUint8(pos++)===0, gm=dv.getUint16(pos,le); pos+=2; const nf=dv.getUint8(pos++), fields=[]; let size=0;
+      for(let i=0;i<nf;i++){ fields.push({n:dv.getUint8(pos),s:dv.getUint8(pos+1)}); size+=dv.getUint8(pos+1); pos+=3; }
+      if(h&0x20){ const nd=dv.getUint8(pos++); for(let i=0;i<nd;i++){ size+=dv.getUint8(pos+1); pos+=3; } }
+      defs[lt]={le,gm,fields,size}; }
+    else { const d=defs[lt]; if(!d) break; const rec={}; let p=pos;
+      d.fields.forEach(f=>{ const sv=pos; pos=p; if(d.gm===18&&[2,5,7,8,9,16].includes(f.n)&&(f.s===1||f.s===2||f.s===4)) rec[f.n]=rd(f.s,d.le); pos=sv; p+=f.s; });
+      pos+=d.size; if(d.gm===18) sess.push(rec); }
+  }
+  return sess.filter(r=>r[9]>0&&r[2]).map(r=>({date:impLocalDate(new Date((r[2]+631065600)*1000)),km:r[9]/100000,sec:((r[8]||r[7])/1000)||0,hr:(r[16]&&r[16]<255)?r[16]:0,act:FIT_SPORT[r[5]]||'altro',name:name.replace(/\.fit$/i,''),src:name})).filter(a=>a.sec>0);
+}
+function impCsvRows(txt){ const rows=[]; let r=[],c='',q=false; for(let i=0;i<txt.length;i++){ const ch=txt[i]; if(q){ if(ch==='"'&&txt[i+1]==='"'){ c+='"'; i++; } else if(ch==='"') q=false; else c+=ch; } else if(ch==='"') q=true; else if(ch===','){ r.push(c); c=''; } else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&txt[i+1]==='\n') i++; r.push(c); c=''; if(r.length>1||r[0]!=='') rows.push(r); r=[]; } else c+=ch; } if(c||r.length){ r.push(c); rows.push(r); } return rows; }
+function impParseCSV(txt,name){
+  const rows=impCsvRows(txt); if(rows.length<2) return []; const H=rows[0].map(h=>h.trim());
+  const ix=re=>H.findIndex(h=>re.test(h)), iD=ix(/activity date|data attivit/i), iT=ix(/activity type|tipo di attivit/i), iDist=ix(/^(distance|distanza)$/i), iMov=ix(/moving time|tempo di movimento/i), iEl=ix(/elapsed time|tempo trascorso/i), iHr=ix(/average heart rate|frequenza cardiaca media/i), iN=ix(/activity name|nome attivit/i);
+  if(iD<0||iDist<0) return [];
+  const MON={gen:0,feb:1,mar:2,apr:3,mag:4,giu:5,lug:6,ago:7,set:8,ott:9,nov:10,dic:11};
+  const pd=str=>{ let d=new Date(str); if(!isNaN(d)) return d; const m=/(\d{1,2})\s+([a-zà-ù]{3})[a-zà-ù]*\.?\s+(\d{4}),?\s+(\d{1,2}):(\d{2})/i.exec(str||''); return m&&MON[m[2].toLowerCase()]!==undefined?new Date(+m[3],MON[m[2].toLowerCase()],+m[1],+m[4],+m[5]):null; };
+  const nm=v=>{ v=String(v||'').trim(); if(/^\d+,\d+$/.test(v)) v=v.replace(',','.'); return parseFloat(v); };
+  const out=[]; rows.slice(1).forEach(r=>{ const d=pd(r[iD]); let km=nm(r[iDist]); const sec=nm(r[iMov>=0?iMov:iEl])||nm(r[iEl]); if(!d||!(km>0)||!(sec>0)) return; if(km>500) km/=1000;
+    const ty=(r[iT]||'').trim(); out.push({date:impLocalDate(d),km,sec,hr:iHr>=0?Math.round(nm(r[iHr])||0):0,act:STRAVA_ACT[ty]||(/run|corsa/i.test(ty)?'corsa':/ride|bici/i.test(ty)?'bici':/swim|nuoto/i.test(ty)?'nuoto':/walk|hike|cammin/i.test(ty)?'camminata':'altro'),name:(iN>=0&&r[iN])||ty||name,src:name}); });
+  return out;
+}
+async function impReadFile(file){
+  const n=file.name||'file';
+  try{
+    if(/\.fit$/i.test(n)) return impParseFIT(await file.arrayBuffer(),n);
+    const txt=await file.text();
+    if(/\.gpx$/i.test(n)) return impParseGPX(txt,n);
+    if(/\.tcx$/i.test(n)) return impParseTCX(txt,n);
+    if(/\.csv$/i.test(n)) return impParseCSV(txt,n);
+  }catch(e){ console.warn('import',n,e); }
+  return [];
+}
+// colloca le attività nel piano attivo; restituisce stato per ciascuna
+function impPlace(list){
+  const L=(store[activePid]&&store[activePid].log)||{};
+  const all=Object.entries(L).map(([k,l])=>({k,l}));
+  return list.map(a=>{
+    const slot=slotFromDate(a.date); let st='ok', note='';
+    if(a.ext&&all.some(o=>o.l&&o.l.ext===a.ext)) { st='dup'; note='già importata'; }
+    else if(!slot){ st='out'; note='fuori dal piano'; }
+    else { const same=all.find(o=>o.l&&o.l.completed&&o.l.date===a.date&&num(o.l.km)>0&&Math.abs(num(o.l.km)-a.km)/a.km<0.05); if(same){ st='dup'; note='simile a un log già presente'; } }
+    return {...a,slot,st,note,sel:st==='ok'};
+  });
+}
+function impEntry(a){
+  const isRun=a.act==='corsa', sec=Math.round(a.sec);
+  return {completed:true,date:a.date,km:String(Math.round(a.km*100)/100),pace:isRun?fmtPace(Math.round(sec/a.km)):'',time:fmtHMS(sec),activity:isRun?'':a.act,hr:a.hr?String(a.hr):'',feel:3,note:'Importato'+(a.src?' da '+a.src:''),savedAt:today(),ext:a.ext||('file:'+a.date+':'+Math.round(a.km*100)),imported:true};
+}
+function impApply(items){
+  let n=0; const L=(store[activePid].log=store[activePid].log||{});
+  items.forEach(a=>{ if(!a.slot) return; let key=a.slot.key; if(L[key]) key=nextExtraKey(key); L[key]=impEntry(a); n++; });
+  if(n){ saveStore(store); }
+  return n;
+}
+function openImport(){
+  closeAthleteMenu&&closeAthleteMenu();
+  IMP.list=[]; const sv=stravaCfg();
+  el('modalBox').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem"><div style="font-size:1.05rem;font-weight:700">📥 Importa allenamenti</div><button class="chat-x" onclick="closeModal()">✕</button></div>
+  <div style="font-size:.78rem;color:var(--txt2);line-height:1.5;margin-bottom:.5rem"><b>Da file</b> — Strava (esporta l'attività o l'archivio con <i>activities.csv</i>), Garmin, Coros, Suunto, Polar, Apple: accetta <b>.fit, .gpx, .tcx, .csv</b>, anche più file insieme.</div>
+  <input type="file" id="impFile" accept=".fit,.gpx,.tcx,.csv" multiple onchange="impFilesPicked(this.files)" style="font-size:.8rem">
+  <div id="impList" style="margin-top:.6rem"></div>
+  <div style="border-top:1px solid var(--b1);margin-top:.8rem;padding-top:.7rem"><div style="font-size:.78rem;font-weight:700;margin-bottom:.3rem">⚡ Sincronizzazione automatica Strava ${sv&&sv.refresh?'<span style="color:#22c55e">· collegato</span>':''}</div><div id="stravaBox">${stravaBoxHtml()}</div></div>`;
+  el('modal').classList.remove('hidden');
+}
+async function impFilesPicked(files){
+  const out=[]; for(const f of files){ const r=await impReadFile(f); r.forEach(a=>out.push(a)); }
+  IMP.list=impPlace(out); impRenderList(files.length);
+}
+function impRenderList(nf){
+  const box=el('impList'); if(!box) return; const L=IMP.list;
+  if(!L.length){ box.innerHTML=`<div style="font-size:.78rem;color:#f59e0b">Nessuna attività riconosciuta${nf?' nei '+nf+' file':''}. Controlla il formato (.fit, .gpx, .tcx o activities.csv di Strava).</div>`; return; }
+  const sl=a=>a.slot?`W${a.slot.wi+1} · ${DAYS_L[a.slot.day]}`:'—';
+  box.innerHTML=`<div style="max-height:46vh;overflow:auto;border:1px solid var(--b1);border-radius:6px">${L.map((a,i)=>`<label style="display:flex;gap:.5rem;align-items:center;padding:.4rem .6rem;border-bottom:1px solid var(--b1);font-size:.76rem;${a.st!=='ok'?'opacity:.55':''}"><input type="checkbox" ${a.sel?'checked':''} ${a.slot?'':'disabled'} onchange="IMP.list[${i}].sel=this.checked;impRenderCount()">
+    <span style="flex:1"><b>${(ACT_SCALE[a.act]||{}).l||a.act}</b> · ${a.date.split('-').reverse().join('/')} · ${Math.round(a.km*100)/100} km · ${fmtHMS(Math.round(a.sec))}${a.act==='corsa'?' · '+fmtPace(Math.round(a.sec/a.km))+'/km':''}${a.hr?' · '+a.hr+' bpm':''}<br><span style="color:var(--txt3)">${sl(a)}${a.note?' · '+a.note:''}</span></span></label>`).join('')}</div>
+    <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><span id="impCount" style="font-size:.76rem;color:var(--txt2);flex:1"></span><button class="modal-btn save" style="flex:none;width:auto;padding:.5rem 1rem" onclick="impDoImport()">Importa selezionate</button></div>`;
+  impRenderCount();
+}
+function impRenderCount(){ const c=el('impCount'); if(c) c.textContent=IMP.list.filter(a=>a.sel).length+' di '+IMP.list.length+' selezionate'; }
+function impDoImport(){ const items=IMP.list.filter(a=>a.sel&&a.slot); const n=impApply(items); closeModal(); renderTab(); showToast(n?`📥 Importati ${n} allenamenti`:'Nessun allenamento importato',!n); }
+
+// ── Strava: collegamento personale (token salvati solo su questo dispositivo) ──
+function stravaCfg(pid){ try{ return JSON.parse(localStorage.getItem('mfv3_strava_'+(pid||activePid))||'null'); }catch(e){ return null; } }
+function stravaSave(c,pid){ try{ localStorage.setItem('mfv3_strava_'+(pid||activePid),JSON.stringify(c)); }catch(e){} }
+function stravaBoxHtml(){
+  const c=stravaCfg();
+  if(c&&c.refresh) return `<div style="font-size:.76rem;color:var(--txt2);line-height:1.5">Le nuove attività di <b>${athKey(store[activePid])}</b> vengono importate in automatico quando apri l'app (e ogni 20 minuti mentre è aperta).${c.last?`<br>Ultima sincronizzazione: ${new Date(c.last*1000).toLocaleString('it-IT')}`:''}<br><span id="stravaMsg" style="color:var(--txt3)"></span></div>
+    <div style="display:flex;gap:.5rem;margin-top:.5rem"><button class="modal-btn save" style="flex:none;width:auto;padding:.4rem .9rem" onclick="stravaSyncNow()">Sincronizza ora</button><button class="modal-btn cancel" style="flex:none;width:auto;padding:.4rem .9rem" onclick="stravaUnlink()">Scollega</button></div>`;
+  return `<div style="font-size:.72rem;color:var(--txt3);line-height:1.5;margin-bottom:.4rem">Serve un'app personale su <b>strava.com/settings/api</b> (Authorization Callback Domain: <b>localhost</b>). I dati restano su questo dispositivo.</div>
+    <div style="display:grid;gap:.4rem"><input class="text-input" id="stCid" placeholder="Client ID" value="${(c&&c.cid)||''}"><input class="text-input" id="stSec" placeholder="Client Secret" value="${(c&&c.secret)||''}">
+    <button class="modal-btn cancel" style="width:auto;padding:.4rem .9rem" onclick="stravaAuthOpen()">1) Apri Strava e autorizza</button>
+    <input class="text-input" id="stCode" placeholder="2) Incolla qui l'indirizzo http://localhost/?…code=… a cui arrivi">
+    <button class="modal-btn save" style="width:auto;padding:.4rem .9rem" onclick="stravaLink()">3) Collega</button><span id="stravaMsg" style="font-size:.72rem;color:#f59e0b"></span></div>`;
+}
+function stravaMsg(t,bad){ const m=el('stravaMsg'); if(m){ m.textContent=t; m.style.color=bad?'#f59e0b':'var(--txt3)'; } }
+function stravaAuthOpen(){ const cid=(el('stCid').value||'').trim(), sec=(el('stSec').value||'').trim(); if(!cid||!sec){ stravaMsg('Inserisci Client ID e Client Secret',true); return; }
+  stravaSave({cid,secret:sec}); window.open(`https://www.strava.com/oauth/authorize?client_id=${encodeURIComponent(cid)}&response_type=code&redirect_uri=${encodeURIComponent('http://localhost')}&approval_prompt=force&scope=${encodeURIComponent('read,activity:read_all')}`,'_blank'); stravaMsg('Dopo aver premuto Autorizza, copia l\'indirizzo completo della pagina a cui arrivi (anche se non si apre) e incollalo qui sotto.'); }
+async function stravaLink(){
+  const c=stravaCfg()||{}; const cid=(el('stCid').value||c.cid||'').trim(), sec=(el('stSec').value||c.secret||'').trim(), raw=(el('stCode').value||'').trim();
+  const m=/[?&]code=([^&\s#]+)/.exec(raw); let code=(m?m[1]:raw).trim(); try{ code=decodeURIComponent(code); }catch(e){}
+  if(m&&/error=access_denied/.test(raw)){ stravaMsg('Hai negato l\'accesso su Strava: ripeti il passo 1 e premi Autorizza',true); return; }
+  if(!m&&/^https?:/i.test(raw)){ stravaMsg('Nell\'indirizzo non c\'è il parametro code=… Ripeti il passo 1 e copia l\'indirizzo completo',true); return; }
+  if(m&&!/activity/.test((/[?&]scope=([^&\s#]+)/.exec(raw)||[,''])[1])){ stravaMsg('Nell\'autorizzazione manca il permesso sulle attività: ripeti il passo 1 e lascia selezionata la casella «Visualizza i dati delle tue attività»',true); return; } if(!cid||!sec||!code){ stravaMsg('Compila Client ID, Secret e il codice',true); return; }
+  stravaMsg('Collegamento…');
+  try{ const r=await fetch('https://www.strava.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:stravaForm({client_id:cid,client_secret:sec,code,grant_type:'authorization_code'})}); let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok||!j.refresh_token){ stravaMsg('Strava ha rifiutato il collegamento: '+stravaErr(j,r.status),true); return; }
+    if(j.scope!==undefined&&!/activity/.test(String(j.scope||''))){} 
+    stravaSave({cid,secret:sec,refresh:j.refresh_token,access:j.access_token,exp:j.expires_at,last:0}); await stravaSyncNow(true);
+  }catch(e){ stravaMsg('Connessione a Strava non riuscita: '+e.message,true); }
+}
+function stravaUnlink(){ try{ localStorage.removeItem('mfv3_strava_'+activePid); }catch(e){} const b=el('stravaBox'); if(b) b.innerHTML=stravaBoxHtml(); showToast('Strava scollegato'); }
+async function stravaToken(c,pid){
+  if(c.access&&c.exp&&c.exp>Date.now()/1000+60) return c.access;
+  const r=await fetch('https://www.strava.com/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:stravaForm({client_id:c.cid,client_secret:c.secret,grant_type:'refresh_token',refresh_token:c.refresh})}); let j={}; try{ j=await r.json(); }catch(e){}
+  if(!r.ok||!j.access_token) throw new Error(stravaErr(j,r.status));
+  c.access=j.access_token; c.refresh=j.refresh_token||c.refresh; c.exp=j.expires_at; stravaSave(c,pid); return c.access;
+}
+async function stravaFetchActivities(c,pid,afterTs){
+  const tk=await stravaToken(c,pid), out=[];
+  for(let pg=1;pg<=4;pg++){
+    const r=await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${afterTs}&per_page=100&page=${pg}`,{headers:{Authorization:'Bearer '+tk}});
+    if(!r.ok){ let j={}; try{ j=await r.json(); }catch(e){}
+      if(r.status===403||r.status===401){ const er=(j.errors||[])[0]||{}; const raw=(j.message||'')+' '+JSON.stringify(j.errors||[]); const scopeMiss=/read_permission|activity/i.test(er.field||'')||/read_permission/i.test(raw);
+        throw new Error('Strava '+r.status+' ('+raw.trim()+'). '+(scopeMiss?'Permesso sulle attività mancante: «Scollega» e ripeti i passi 1–3 lasciando selezionata «Visualizza i dati delle tue attività».':'Non è il permesso sulle attività. Cause probabili: hai autorizzato con un account Strava diverso da quello che ha creato l\'app API (le app nuove funzionano solo per il proprietario), oppure Client ID/Secret sono di un\'altra app. Controlla su strava.com/settings/api che l\'app sia tua e riprova con lo stesso account.')); }
+      throw new Error(stravaErr(j,r.status)); }
+    const arr=await r.json(); if(!Array.isArray(arr)||!arr.length) break;
+    arr.forEach(a=>{ const ty=a.sport_type||a.type, act=STRAVA_ACT[ty]||'altro'; if(!(a.distance>0)&&act==='corsa') return;
+      const dl=(a.start_date_local||'').slice(0,10); if(!dl) return;
+      out.push({date:dl,km:(a.distance||0)/1000,sec:a.moving_time||a.elapsed_time||0,hr:Math.round(a.average_heartrate||0),act,name:a.name||ty,src:'Strava',ext:'strava:'+a.id}); });
+    if(arr.length<100) break;
+  }
+  return out.filter(a=>a.sec>0&&(a.km>0||a.act!=='corsa'));
+}
+function stravaForm(o){ return new URLSearchParams(o).toString(); }
+function stravaErr(j,status){
+  const er=(j&&Array.isArray(j.errors)&&j.errors[0])||null, f=er?(er.resource+'.'+er.field+' '+er.code):'';
+  let hint='';
+  if(er&&/client_id/i.test(er.field)) hint=' → controlla il Client ID';
+  else if(er&&/client_secret/i.test(er.field)) hint=' → controlla il Client Secret (va copiato per intero da strava.com/settings/api)';
+  else if(er&&/code/i.test(er.field)) hint=' → il codice è già usato o scaduto: ripeti il passo 1 e incolla subito l\'indirizzo nuovo';
+  else if(er&&/redirect/i.test(er.field)) hint=' → in Strava imposta Authorization Callback Domain = localhost';
+  return ((j&&j.message)||('errore '+status))+(f?' ['+f+']':'')+hint;
+}
+let STRAVA_BUSY=false;
+async function stravaSyncNow(fromLink){
+  const pid=activePid, c=stravaCfg(pid); if(!c||!c.refresh||STRAVA_BUSY) return 0; STRAVA_BUSY=true;
+  try{
+    stravaMsg('Sincronizzazione…');
+    const after=c.last?c.last-86400:Math.floor(START.getTime()/1000);
+    const list=impPlace(await stravaFetchActivities(c,pid,after)), items=list.filter(a=>a.st==='ok'&&a.slot);
+    const n=impApply(items); c.last=Math.floor(Date.now()/1000); stravaSave(c,pid);
+    stravaMsg(n?`Importati ${n} allenamenti`:'Nessun nuovo allenamento'); if(n){ renderTab(); showToast('📥 Strava: importati '+n+' allenamenti'); }
+    if(fromLink){ const b=el('stravaBox'); if(b) b.innerHTML=stravaBoxHtml(); }
+    return n;
+  }catch(e){ stravaMsg('Sincronizzazione non riuscita: '+e.message,true); return 0; }
+  finally{ STRAVA_BUSY=false; }
+}
+function stravaAuto(){ try{ const c=stravaCfg(); if(c&&c.refresh&&store[activePid]&&activePid!=='__draft'&&(!c.last||Date.now()/1000-c.last>900)) stravaSyncNow(); }catch(e){} }
+setInterval(()=>{ if(!document.hidden) stravaAuto(); },20*60*1000);
+
 function saveLog(key,wi,day){
   const completed=el('mCompleted').checked;
   const dateVal=el('mDate')?.value||slotDate(wi,day);
@@ -6588,6 +6790,104 @@ function autoMergeActivitiesToLog() {
 }
 
 // ── COMPARE TAB ──
+// ═══════════════════════════════════════════════════════════════
+// PRESTAZIONI: valutazione del livello raggiunto dai soli log (tutti i piani dell'atleta)
+// ═══════════════════════════════════════════════════════════════
+let perfRange=180;
+function perfRuns(){
+  const p0=store[activePid]; if(!p0) return [];
+  const grp=athGroups().find(g=>g.key===athKey(p0)), mem=grp?grp.members:[[activePid,p0]], out=[];
+  mem.forEach(([pid,p])=>{
+    Object.entries(p.log||{}).forEach(([k,l])=>{
+      if(!l||!l.completed) return;
+      if(l.activity&&l.activity!=='corsa') return;
+      const km=num(l.km); if(!(km>=2)) return;
+      let t=parseAnyTime(l.time); if(!(t>0)){ const ps=parsePaceToSec(l.pace); if(ps>0) t=ps*km; }
+      if(!(t>0)) return;
+      const pace=t/km; if(pace<150||pace>720) return;
+      let date=l.date; if(!date){ const m=/^w(\d+)_d(\d+)/.exec(k); if(!m||!p.startDate) return; const d=new Date(p.startDate+'T12:00:00'); d.setDate(d.getDate()+(+m[1])*7+(+m[2])); date=d.toISOString().slice(0,10); }
+      out.push({date,ts:new Date(date+'T12:00:00').getTime(),km,t,pace,feel:l.feel||null,hr:num(l.hr)||null,plan:athLabel(p)});
+    });
+  });
+  out.sort((a,b)=>a.ts-b.ts);
+  return out.filter((r,i)=>!(i>0&&out[i-1].date===r.date&&Math.abs(out[i-1].km-r.km)/r.km<.03&&Math.abs(out[i-1].t-r.t)/r.t<.05));
+}
+const pEq=(r,km)=>r.pace*Math.pow(km/r.km,0.06);               // ritmo equivalente su `km` (Riegel 1,06)
+function perfAnalyze(runs){
+  const DAY=864e5, eff=runs.filter(r=>r.km>=3&&r.km<=32);
+  const sp=eff.map(r=>{ const w=eff.filter(q=>q.ts<=r.ts&&q.ts>r.ts-28*DAY); return {ts:r.ts,date:r.date,v:Math.min(...w.map(q=>pEq(q,10)))}; });
+  // km a settimana (lunedì) e lungo massimo mobile 28 gg
+  const wk={}; runs.forEach(r=>{ const d=new Date(r.ts); const dow=(d.getDay()+6)%7; const m=new Date(r.ts-dow*DAY); const k=m.toISOString().slice(0,10); wk[k]=(wk[k]||0)+r.km; });
+  const lg=runs.map(r=>({ts:r.ts,date:r.date,v:Math.max(...runs.filter(q=>q.ts<=r.ts&&q.ts>r.ts-28*DAY).map(q=>q.km))}));
+  return {sp,wk,lg};
+}
+function perfLevel(runs,an){
+  if(!runs.length) return null;
+  const now=Date.now(), DAY=864e5, last=runs[runs.length-1];
+  const win=(a,b)=>runs.filter(r=>r.ts<=now-a*DAY&&r.ts>now-b*DAY&&r.km>=3&&r.km<=32);
+  const best=(arr,km)=>arr.length?Math.min(...arr.map(r=>pEq(r,km))):null;
+  const cur=win(-1,42), prev=win(42,84);
+  const b10=best(cur,10), p10=best(prev,10);
+  const L=Math.max(0,...runs.filter(r=>r.ts>now-28*DAY).map(r=>r.km));
+  let mar=null,half=null; if(b10){ half=b10*Math.pow(21.0975/10,0.06); const pm=b10*Math.pow(42.195/10,0.06); const m=Math.max(0,42.195-Math.min(45,L)); mar=pm*42.195+0.002*m*m*pm; }
+  const wkv=Object.entries(an.wk).sort(), last4=wkv.slice(-4).map(x=>x[1]);
+  return {b10,p10,delta:(b10&&p10)?p10-b10:null,half:half?half*21.0975:null,t10:b10?b10*10:null,mar,L,avg4:last4.length?last4.reduce((a,b)=>a+b,0)/last4.length:0,n:cur.length,last};
+}
+function perfRecords(runs){
+  return [3,5,8,10,15,21,30].map(th=>{ const c=runs.filter(r=>r.km>=th); if(!c.length) return null; const b=c.reduce((a,r)=>r.pace<a.pace?r:a); return {th,r:b}; }).filter(Boolean);
+}
+function perfChart(o){ // o:{series:[{pts:[[ts,v]],kind:'dot'|'line'|'bar',col,w}],inv,fmt,ref,title}
+  const W=640,H=230,L=48,R=10,T=14,B=26, x0=L,x1=W-R;
+  const all=o.series.flatMap(s=>s.pts); if(!all.length) return '<div style="color:var(--txt3);font-size:.8rem;padding:.6rem 0">Nessun dato nel periodo.</div>';
+  let tmin=Math.min(...all.map(a=>a[0])), tmax=Math.max(...all.map(a=>a[0]),Date.now()); if(tmax-tmin<14*864e5) tmin=tmax-14*864e5;
+  let vals=all.map(a=>a[1]); if(o.ref) vals.push(o.ref.v); let vmin=Math.min(...vals), vmax=Math.max(...vals); if(o.zero) vmin=0; const pad=(vmax-vmin||1)*.12; vmin=o.zero?0:vmin-pad; vmax+=pad;
+  const X=t=>x0+(t-tmin)/(tmax-tmin)*(x1-x0), Y=v=>{ const f=(v-vmin)/(vmax-vmin); return T+(o.inv?f:1-f)*(H-T-B); };
+  let s='';
+  for(let i=0;i<=4;i++){ const v=vmin+(vmax-vmin)*i/4, y=Y(v); s+=`<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--b1)" stroke-width="1"/><text x="${x0-6}" y="${y+3}" text-anchor="end" font-size="9.5" fill="var(--txt3)">${o.fmt(v)}</text>`; }
+  const nt=Math.min(6,Math.max(2,Math.round((tmax-tmin)/864e5/30))); for(let i=0;i<=nt;i++){ const t=tmin+(tmax-tmin)*i/nt, d=new Date(t); s+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle" font-size="9.5" fill="var(--txt3)">${d.getDate()}/${d.getMonth()+1}</text>`; }
+  if(o.ref){ const y=Y(o.ref.v); s+=`<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="${o.ref.col||'#c0a672'}" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${x1-2}" y="${y-4}" text-anchor="end" font-size="9.5" fill="${o.ref.col||'#c0a672'}">${o.ref.l}</text>`; }
+  o.series.forEach(se=>{
+    if(se.kind==='bar'){ const bw=Math.max(3,Math.min(18,(x1-x0)/Math.max(8,se.pts.length)*.7)); se.pts.forEach(a=>{ s+=`<rect x="${X(a[0])-bw/2}" y="${Y(a[1])}" width="${bw}" height="${Math.max(0,Y(vmin)-Y(a[1]))}" fill="${se.col}" opacity=".55" rx="2"><title>${a[2]||o.fmt(a[1])}</title></rect>`; }); }
+    else if(se.kind==='line'){ let d=''; se.pts.forEach((a,i)=>{ const x=X(a[0]),y=Y(a[1]); d+=(i?` H${x} V${y}`:`M${x} ${y}`); }); if(se.step!==false) d+=` H${X(tmax)}`; s+=`<path d="${d}" fill="none" stroke="${se.col}" stroke-width="${se.w||2.4}" stroke-linejoin="round"/>`; }
+    else se.pts.forEach(a=>{ s+=`<circle cx="${X(a[0])}" cy="${Y(a[1])}" r="${se.r||3.2}" fill="${(se.cols&&se.cols[a[3]])||se.col}" opacity=".8"><title>${a[2]||o.fmt(a[1])}</title></circle>`; });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:760px;display:block">${s}</svg>`;
+}
+function renderPerf(){
+  const p=store[activePid], c=el('perfContent'); if(!p||!c) return;
+  const all=perfRuns(), cutoff=perfRange>0?Date.now()-perfRange*864e5:0;
+  const an=perfAnalyze(all), lv=perfLevel(all,an), fp=x=>fmtPace(Math.round(x))+'/km';
+  const inR=a=>a.filter(x=>x[0]>=cutoff);
+  const runsR=all.filter(r=>r.ts>=cutoff);
+  const bandCol={s:'#6aa8a4',m:'#c0a672',l:'#b27d88'}, band=r=>r.km<8?'s':r.km<15?'m':'l';
+  const dots=runsR.map(r=>[r.ts,r.pace,`${r.date} · ${fmtRaceKm(r.km)} km · ${fmtPace(Math.round(r.pace))}/km${r.hr?' · FC '+r.hr:''} (${r.plan})`,band(r)]);
+  const grp=athGroups().find(g=>g.key===athKey(p)), nPl=grp?grp.members.length:1;
+  const spC=perfChart({inv:true,fmt:v=>fmtPace(Math.round(v)),ref:{v:Math.round((p.goalMin||210)*60/42.195),l:'ritmo obiettivo maratona',col:'#c0a672'},
+    series:[{pts:dots,kind:'dot',col:'#999',cols:bandCol},{pts:inR(an.sp.map(a=>[a.ts,a.v,`${a.date}: 10K equivalente ${fmtPace(Math.round(a.v))}/km`])),kind:'line',col:'var(--accent)',w:2.6}]});
+  const wkPts=Object.entries(an.wk).sort().map(([k,v])=>[new Date(k+'T12:00:00').getTime(),v,`Sett. dal ${k.split('-').reverse().join('/')}: ${Math.round(v*10)/10} km`]).filter(a=>a[0]>=cutoff-6*864e5);
+  const tnC=perfChart({zero:true,fmt:v=>Math.round(v)+' km',series:[{pts:wkPts,kind:'bar',col:'#7fa893'},{pts:inR(an.lg.map(a=>[a.ts,a.v,`${a.date}: lungo massimo (28 gg) ${fmtRaceKm(a.v)} km`])),kind:'line',col:'#b27d88',w:2.6}]});
+  const rec=perfRecords(all);
+  const trend=lv&&lv.delta!=null?(lv.delta>1?`<span style="color:#7fa893">▲ ${Math.round(lv.delta)} s/km più veloce di 6 settimane fa</span>`:lv.delta<-1?`<span style="color:#b27d88">▼ ${Math.round(-lv.delta)} s/km più lento di 6 settimane fa</span>`:'<span style="color:var(--txt2)">■ stabile rispetto a 6 settimane fa</span>'):'<span style="color:var(--txt3)">confronto con 6 settimane fa non disponibile (servono corse in entrambi i periodi)</span>';
+  const card=(l,v,s)=>`<div class="stat-card"><div><div class="stat-lbl">${l}</div><div class="stat-val mono">${v}</div><div class="stat-sub">${s}</div></div></div>`;
+  const rngB=[[90,'3 mesi'],[180,'6 mesi'],[365,'1 anno'],[0,'Tutto']].map(([d,l])=>`<button class="tab-btn ${perfRange===d?'active':''}" onclick="perfRange=${d};renderPerf()">${l}</button>`).join(' ');
+  c.innerHTML=`<div style="max-width:820px;margin:0 auto;padding:.4rem .2rem 3rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem"><div><div style="font-size:1.05rem;font-weight:700">🏅 Prestazioni · ${String(athKey(p)).replace(/[<>&]/g,'')}</div><div style="font-size:.72rem;color:var(--txt3)">Calcolate solo dai log di corsa${nPl>1?' di tutti i '+nPl+' piani':''}, indipendentemente dal piano di allenamento · ${all.length} corse</div></div><div>${rngB}</div></div>
+    ${!lv?'<div class="card" style="padding:1rem;color:var(--txt2)">Servono log di corsa completati con km e tempo (o ritmo) per valutare il livello.</div>':`
+    <div class="stat-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin-bottom:.8rem">
+      ${card('Velocità (10K eq.)',lv.b10?fp(lv.b10):'—','miglior ritmo equivalente, ultime 6 sett.')}
+      ${card('Stima 10K',lv.t10?fmtHMS(Math.round(lv.t10)):'—','dai tuoi migliori sforzi')}
+      ${card('Stima mezza',lv.half?fmtHMS(Math.round(lv.half)):'—','Riegel 1,06')}
+      ${card('Stima maratona',lv.mar?fmtHMS(Math.round(lv.mar)):'—','con correzione di tenuta')}
+      ${card('Tenuta',fmtRaceKm(lv.L)+' km','lungo massimo, ultimi 28 gg')}
+      ${card('Volume',Math.round(lv.avg4)+' km/sett.','media ultime 4 settimane')}
+    </div><div style="font-size:.82rem;margin-bottom:.9rem">${trend}</div>
+    <div class="card" style="padding:.8rem;margin-bottom:.9rem"><div style="font-weight:600;font-size:.86rem;margin-bottom:.2rem">⚡ Velocità</div><div style="font-size:.7rem;color:var(--txt3);margin-bottom:.4rem">Ogni punto è una corsa (verde-acqua &lt;8 km · oro 8–15 km · rosa ≥15 km). La linea è il miglior ritmo degli ultimi 28 giorni riportato su 10 km: più sale, più sei veloce.</div>${spC}</div>
+    <div class="card" style="padding:.8rem;margin-bottom:.9rem"><div style="font-weight:600;font-size:.86rem;margin-bottom:.2rem">🛡 Tenuta</div><div style="font-size:.7rem;color:var(--txt3);margin-bottom:.4rem">Barre: km per settimana. Linea: corsa più lunga degli ultimi 28 giorni. Una buona tenuta sui 42 km richiede lunghi regolari oltre 28–32 km.</div>${tnC}</div>
+    <div class="card" style="padding:.8rem;margin-bottom:.9rem"><div style="font-weight:600;font-size:.86rem;margin-bottom:.4rem">🏆 Migliori prestazioni (corsa più veloce con almeno X km)</div><table class="coach-tbl"><thead><tr><th>Distanza</th><th>Ritmo</th><th>Tempo</th><th>Data</th></tr></thead><tbody>${rec.map(x=>`<tr><td>≥ ${x.th} km</td><td>${fmtPace(Math.round(x.r.pace))}/km</td><td>${fmtHMS(Math.round(x.r.t))} su ${fmtRaceKm(x.r.km)} km</td><td>${x.r.date.split('-').reverse().join('/')}</td></tr>`).join('')}</tbody></table></div>
+    <div style="font-size:.7rem;color:var(--txt3);line-height:1.5">Come leggere: il livello di velocità è il tuo miglior ritmo recente trasformato in equivalente 10K (formula di Riegel, esponente 1,06 — valido per corse tra 3 e 32 km). Se non fai sforzi veloci nel periodo, la stima è un limite minimo, non il tuo vero livello. La stima maratona corregge per la corsa più lunga recente. Sono stime con parametri generali, non misure di laboratorio.</div>`}
+  </div>`;
+}
+
 function renderCompare() {
   hide('tab-plan'); hide('tab-dashboard'); hide('tab-history'); show('tab-compare');
   const p = store[activePid];
