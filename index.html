@@ -1808,9 +1808,11 @@ function renderCoach(){
           <select class="text-input" style="width:auto;padding:.3rem .6rem;font-size:.8rem" onchange="coachSetRace(this.value)">
             <option value="">Tutti · piano più recente di ciascuno</option>${coachRaces().map(l=>`<option value="${l}"${window._coachRace===l?' selected':''}>${l}</option>`).join('')}</select>
           <button class="pab-btn" onclick="closeCoach()">${window._coachFromPlan?'← Piano':'← Atleti'}</button></div></div>
+      ${sq3dCardHtml()}
       <div class="coach-card"><div class="cc-t">Avvicinamento al target <span class="cc-h">% del target raggiunto · media di velocità e km/tenuta · clic per aprire</span></div>${tgtSvg}</div>
       <div class="cc-t" style="margin:1rem 0 .5rem">Tachimetri per atleta <span class="cc-h">dal più al meno performante · clic per aprire</span></div>
       ${coachCurveLegend()}<div class="gauge-grid">${coachGauges(tg.map(x=>x.r))}</div>
+      ${sqBlock()}
       <div class="coach-card" style="margin-top:1rem"><div class="cc-t">Profilo delle qualità <span class="cc-h">passa sui punti · usa i nomi della legenda sotto per nascondere</span></div><div class="cleg-row">${legend}</div>${coachRadar(R,pal)}</div>
       <div class="coach-grid" style="margin-top:1rem">
         <div class="coach-card"><div class="cc-t">Stato degli atleti</div>${donut}</div>
@@ -6854,7 +6856,7 @@ function perfChart(o){ // o:{series:[{pts:[[ts,v]],kind:'dot'|'line'|'bar',col,w
   if(o.ref){ const y=Y(o.ref.v); s+=`<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="${o.ref.col||'#c0a672'}" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${x1-2}" y="${y-4}" text-anchor="end" font-size="9.5" fill="${o.ref.col||'#c0a672'}">${o.ref.l}</text>`; }
   o.series.forEach(se=>{
     if(se.kind==='bar'){ const bw=Math.max(3,Math.min(18,(x1-x0)/Math.max(8,se.pts.length)*.7)); se.pts.forEach(a=>{ s+=`<rect x="${X(a[0])-bw/2}" y="${Y(a[1])}" width="${bw}" height="${Math.max(0,Y(vmin)-Y(a[1]))}" fill="${se.col}" opacity=".55" rx="2"><title>${a[2]||o.fmt(a[1])}</title></rect>`; }); }
-    else if(se.kind==='line'){ let d=''; se.pts.forEach((a,i)=>{ const x=X(a[0]),y=Y(a[1]); d+=(i?` H${x} V${y}`:`M${x} ${y}`); }); if(se.step!==false) d+=` H${X(tmax)}`; s+=`<path d="${d}" fill="none" stroke="${se.col}" stroke-width="${se.w||2.4}" stroke-linejoin="round"/>`; }
+    else if(se.kind==='line'){ let d=''; se.pts.forEach((a,i)=>{ const x=X(a[0]),y=Y(a[1]); d+=(i?(se.step===false?` L${x} ${y}`:` H${x} V${y}`):`M${x} ${y}`); }); if(se.step!==false) d+=` H${X(tmax)}`; s+=`<path d="${d}" fill="none" stroke="${se.col}" stroke-width="${se.w||2.4}" stroke-linejoin="round"/>`; }
     else se.pts.forEach(a=>{ s+=`<circle cx="${X(a[0])}" cy="${Y(a[1])}" r="${se.r||3.2}" fill="${(se.cols&&se.cols[a[3]])||se.col}" opacity=".8"><title>${a[2]||o.fmt(a[1])}</title></circle>`; });
   });
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:760px;display:block">${s}</svg>`;
@@ -6903,6 +6905,205 @@ function perfOpen(pid,keep){
   el('modal').classList.remove('hidden'); box.scrollTop=sc;
 }
 function perfClose(){ el('modalBox').style.maxWidth=''; window._perfPid=null; closeModal(); }
+
+// ═══════════════════════════════════════════════════════════════
+// SQUADRA: carico, rischio (ACWR), TRIMP e confronto atleti — calcolati dai log di tutti i piani
+// ═══════════════════════════════════════════════════════════════
+const SQ_PAL=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
+const SQ_RPE={1:8,2:6.5,3:5,4:3.5,5:2.5};                  // sensazione (1–5) → RPE stimato (1–10)
+let sqWeeks=12;
+function sqSessions(key){
+  const grp=athGroups().find(g=>g.key===key), out=[];
+  (grp?grp.members:[]).forEach(([pid,p])=>Object.entries(p.log||{}).forEach(([k,l])=>{
+    if(!l||!l.completed) return;
+    const km=num(l.km)||0; let t=parseAnyTime(l.time); if(!(t>0)){ const ps=parsePaceToSec(l.pace); if(ps>0&&km>0) t=ps*km; }
+    const min=t>0?t/60:0; if(!(min>0)&&!(km>0)) return;
+    let date=l.date; if(!date){ const m=/^w(\d+)_d(\d+)/.exec(k); if(!m||!p.startDate) return; const d=new Date(p.startDate+'T12:00:00'); d.setDate(d.getDate()+(+m[1])*7+(+m[2])); date=d.toISOString().slice(0,10); }
+    const run=!l.activity||l.activity==='corsa';
+    out.push({date,ts:new Date(date+'T12:00:00').getTime(),km:run?km:0,kmAll:km,min,hr:num(l.hr)||0,rpe:SQ_RPE[l.feel||3]||5,run});
+  }));
+  out.sort((a,b)=>a.ts-b.ts);
+  return out.filter((r,i)=>!(i>0&&out[i-1].date===r.date&&Math.abs(out[i-1].kmAll-r.kmAll)<.05&&Math.abs(out[i-1].min-r.min)<1));
+}
+const sqSum=(S,a,b,f)=>S.filter(s=>s.ts>a&&s.ts<=b).reduce((x,s)=>x+f(s),0);
+function sqAcwr(S,at){ const D=864e5, ah=sqSum(S,at-7*D,at,s=>s.rpe*s.min/60), ch=sqSum(S,at-28*D,at,s=>s.rpe*s.min/60)/4; return ch>0?ah/ch:null; }
+function sqMetrics(){
+  const D=864e5, now=Date.now(), end=now+D/2;
+  return athGroups().map((g,i)=>{
+    const S=sqSessions(g.key), col=SQ_PAL[i%SQ_PAL.length]; if(!S.length) return null;
+    const km7=sqSum(S,end-7*D,end,s=>s.km), km7p=sqSum(S,end-14*D,end-7*D,s=>s.km), km28=sqSum(S,end-28*D,end,s=>s.km);
+    const ld7=sqSum(S,end-7*D,end,s=>s.rpe*s.min), ld7p=sqSum(S,end-14*D,end-7*D,s=>s.rpe*s.min);
+    const tr7=sqSum(S,end-7*D,end,s=>s.hr?s.hr*(s.min/60)*0.1:0), tr7p=sqSum(S,end-14*D,end-7*D,s=>s.hr?s.hr*(s.min/60)*0.1:0);
+    const run28=S.filter(s=>s.run&&s.km>0&&s.min>0&&s.ts>end-28*D), rk=run28.reduce((a,s)=>a+s.km,0), rm=run28.reduce((a,s)=>a+s.min,0);
+    const spd=rm>0?rk/(rm/60):0, score=Math.round(rk*spd);
+    const acwr=(end-28*D>=S[0].ts-D)?sqAcwr(S,end):null, perf=perfLevel(perfRuns(g.members[g.members.length-1][0]),perfAnalyze(perfRuns(g.members[g.members.length-1][0])));
+    const wk=[],ld=[],ac=[];
+    const first=S[0].ts; for(let w=sqWeeks-1;w>=0;w--){ const e=end-w*7*D, ts=e-D/2; if(e<first) continue; wk.push([ts,sqSum(S,e-7*D,e,s=>s.km)]); ld.push([ts,sqSum(S,e-7*D,e,s=>s.rpe*s.min)]); if(e-28*D>=first-D){ const a=sqAcwr(S,e); if(a!=null) ac.push([ts,a]); } }
+    return {key:g.key,col,n:S.length,km7,km7p,km28,ld7,ld7p,tr7,tr7p,spd,score,acwr,risk:acwr!=null&&acwr>1.3,sess28:run28.length,pace28:rk>0?rm*60/rk:null,t10:perf&&perf.t10,L:perf&&perf.L,wk,ld,ac};
+  }).filter(m=>m&&m.n>0);
+}
+const sqDelta=(a,b,u)=>{ if(!(b>0)) return ''; const d=Math.round((a-b)/b*100); return `<span style="color:${d>=0?'#7fa893':'#b27d88'}">${d>=0?'▲':'▼'} ${Math.abs(d)}%${u||''} vs sett. prec.</span>`; };
+function sqLegend(M){ return `<div style="display:flex;gap:.7rem;flex-wrap:wrap;margin:.2rem 0 .5rem">${M.map(m=>`<span style="display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;color:var(--txt2)"><i style="width:9px;height:9px;border-radius:50%;background:${m.col};display:inline-block"></i>${m.key}</span>`).join('')}</div>`; }
+function sqBlock(){
+  const M=sqMetrics(); if(!M.length) return '';
+  const sum=f=>M.reduce((a,m)=>a+f(m),0), card=(l,v,s,c)=>`<div class="coach-kpi"><div class="ck-l">${l}</div><div class="ck-v" style="${c?'color:'+c:''}">${v}</div><div class="ck-s">${s||''}</div></div>`;
+  const risk=M.filter(m=>m.risk), top=[...M].sort((a,b)=>b.score-a.score)[0], ot=[...M].filter(m=>m.acwr!=null).sort((a,b)=>b.acwr-a.acwr).slice(0,3);
+  const kpi=[card('Km settimana',Math.round(sum(m=>m.km7)),sqDelta(sum(m=>m.km7),sum(m=>m.km7p))||'ultimi 7 giorni'),
+    card('Carico (RPE×min)',Math.round(sum(m=>m.ld7)).toLocaleString('it-IT'),sqDelta(sum(m=>m.ld7),sum(m=>m.ld7p))||'sRPE squadra, 7 gg'),
+    card('TRIMP',Math.round(sum(m=>m.tr7)),sqDelta(sum(m=>m.tr7),sum(m=>m.tr7p))||'serve la FC nei log'),
+    card('Top atleta',top&&top.score>0?top.key:'—',top&&top.score>0?'score '+top.score+' (28 gg)':'servono corse con tempo'),
+    card('% a rischio',Math.round(risk.length/M.length*100)+'%',risk.length?risk.map(m=>m.key).join(', ')+' · ACWR > 1,3':'nessuno sopra ACWR 1,3',risk.length?'#ef4444':'#22c55e'),
+    card('Sovraccarico',ot.length?ot[0].key:'—',ot.map(m=>m.key+' '+m.acwr.toFixed(2)).join(' · ')||'dati insufficienti',ot[0]&&ot[0].acwr>1.3?'#f59e0b':'')].join('');
+  const mk=(f,fmt,extra)=>perfChart(Object.assign({zero:true,fmt,series:M.map(m=>({pts:f(m).map(a=>[a[0],a[1],`${m.key}: ${fmt(a[1])}`]),kind:'line',step:false,col:m.col,w:2.2}))},extra||{}));
+  const cK=mk(m=>m.wk,v=>Math.round(v)+' km'), cL=mk(m=>m.ld,v=>Math.round(v)), cA=perfChart({fmt:v=>v.toFixed(1),ref:{v:1.3,l:'soglia rischio 1,3',col:'#ef4444'},series:M.map(m=>({pts:m.ac.map(a=>[a[0],a[1],`${m.key}: ACWR ${a[1].toFixed(2)}`]),kind:'line',step:false,col:m.col,w:2.2}))});
+  const rb=[4,8,12,26].map(w=>`<button class="tab-btn ${sqWeeks===w?'active':''}" onclick="sqWeeks=${w};coachRefresh()">${w} sett.</button>`).join(' ');
+  const box=(t,h,c)=>`<div class="coach-card"><div class="cc-t">${t} <span class="cc-h">${h}</span></div>${c}</div>`;
+  return `<div class="cc-t" style="margin:1.2rem 0 .5rem">👥 Squadra · carico e rischio <span class="cc-h">calcolati dai log di tutti i piani</span></div>
+   <div class="coach-kpis">${kpi}</div>
+   <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.7rem 0"><button class="pab-btn" onclick="sqCompare()">🔄 Confronto atleti</button><button class="pab-btn" onclick="sqInfo()">❓ Come si calcola</button><span style="flex:1"></span>${rb}</div>
+   ${sqLegend(M)}
+   <div class="coach-grid">${box('📊 Km a settimana','corsa, per atleta',cK)}${box('⚡ Carico a settimana','RPE × minuti',cL)}${box('⚠️ Rischio sovraccarico (ACWR)','carico 7 gg / media 28 gg · sopra 1,3 = rischio',cA)}</div>`;
+}
+// ═══════════════════════════════════════════════════════════════
+// SQUADRA 3D: classifica (score) e velocità, atleti come corridori su una pista
+// ═══════════════════════════════════════════════════════════════
+function sqLoadThree(){
+  if(typeof THREE!=='undefined') return Promise.resolve(true);
+  if(window.__thrP) return window.__thrP;
+  const urls=['https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js','https://unpkg.com/three@0.152.2/build/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js'];
+  const one=src=>new Promise(res=>{ const s=document.createElement('script'); s.src=src; s.async=true; const t=setTimeout(()=>res(false),6000); s.onload=()=>{clearTimeout(t);res(typeof THREE!=='undefined');}; s.onerror=()=>{clearTimeout(t);res(false);}; document.head.appendChild(s); });
+  window.__thrP=(async()=>{ for(const u of urls){ if(await one(u)) return true; } window.__thrP=null; return false; })();
+  return window.__thrP;
+}
+function sq3dItems(mode){
+  const M=sqMetrics();
+  const it=M.map(m=>({m,key:m.key,col:m.col,km:m.km28,prog:mode==='speed'?(m.pace28>0?m.pace28:null):(m.score>0?m.score:null),
+    txt:mode==='speed'?(m.pace28>0?fmtPace(Math.round(m.pace28))+' min/km':'—'):Math.round(m.km28*10)/10+' km'})).filter(x=>x.prog!=null);
+  it.sort((a,b)=>mode==='speed'?a.prog-b.prog:b.prog-a.prog); return it;
+}
+const SQ_AVATARS=['avatar1.png','avatar2.png','avatar3.png','avatar4.png','avatar5.png','avatar6.png','avatar7.png','avatar8.png','avatar9.png','avatar10.png','Flash.png','Superman.png','Thor.png','ironman.png','coniglio-bianco.png','joker.png'];
+function sq3dAvatar(key){
+  const grp=athGroups().find(g=>g.key===key); let a=''; if(grp) grp.members.forEach(([,p])=>{ if(p.avatar) a=p.avatar; });
+  if(!a){ const i=Math.max(0,athGroups().findIndex(g=>g.key===key)); a='avatar'+(i%6+1)+'.png'; }
+  return /^(https?:|data:|\.\/|\/)/.test(a)?a:'./images/'+a;
+}
+function sq3dDefaultSvg(){
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='180' viewBox='0 0 120 180'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f8fafc'/><stop offset='1' stop-color='#cbd5e1'/></linearGradient></defs><circle cx='60' cy='28' r='18' fill='url(#g)' stroke='#334155' stroke-width='4'/><rect x='44' y='48' width='32' height='52' rx='12' fill='url(#g)' stroke='#334155' stroke-width='4'/><rect x='26' y='58' width='18' height='46' rx='8' fill='url(#g)' stroke='#334155' stroke-width='4'/><rect x='76' y='58' width='18' height='46' rx='8' fill='url(#g)' stroke='#334155' stroke-width='4'/><rect x='44' y='100' width='14' height='52' rx='8' fill='url(#g)' stroke='#334155' stroke-width='4'/><rect x='62' y='100' width='14' height='52' rx='8' fill='url(#g)' stroke='#334155' stroke-width='4'/><rect x='40' y='150' width='20' height='10' rx='4' fill='#334155'/><rect x='60' y='150' width='20' height='10' rx='4' fill='#334155'/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function sq3dAdjust(src){ const s=String(src||'').toLowerCase(); if(s.includes('ironman')) return {sizeMul:1.34,yOffset3D:.06}; if(s.includes('coniglio')||s.includes('rabbit')) return {sizeMul:1.42,yOffset3D:.08}; return {sizeMul:1,yOffset3D:0}; }
+function sq3dBillboard(src){
+  const group=new THREE.Group(), mat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,alphaTest:.15,side:THREE.DoubleSide});
+  const plane=new THREE.Mesh(new THREE.PlaneGeometry(1.12,2.02),mat), adj=sq3dAdjust(src);
+  plane.position.y=1.0+(adj.yOffset3D||0); plane.scale.set(adj.sizeMul,adj.sizeMul,1); group.add(plane);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.33,18),new THREE.MeshBasicMaterial({color:0x0f172a,transparent:true,opacity:.22})); shadow.rotation.x=-Math.PI/2; shadow.position.y=.01; group.add(shadow);
+  const loader=new THREE.TextureLoader(), apply=t=>{ t.colorSpace=THREE.SRGBColorSpace; t.needsUpdate=true; mat.map=t; mat.needsUpdate=true; };
+  loader.load(src,apply,undefined,()=>loader.load(sq3dDefaultSvg(),apply));
+  return {group,plane,shadow};
+}
+function sq3dLabel(text){
+  const cnv=document.createElement('canvas'); cnv.width=512; cnv.height=148; const c=cnv.getContext('2d');
+  const bx=8,by=8,bw=496,bh=104,br=16; c.fillStyle='rgba(10,16,30,0.55)'; c.beginPath(); c.moveTo(bx+br,by); c.arcTo(bx+bw,by,bx+bw,by+bh,br); c.arcTo(bx+bw,by+bh,bx,by+bh,br); c.arcTo(bx,by+bh,bx,by,br); c.arcTo(bx,by,bx+bw,by,br); c.closePath(); c.fill(); c.lineWidth=2.5; c.strokeStyle='rgba(255,255,255,0.55)'; c.stroke();
+  const tx=bx+bw/2, tt=by+bh; c.beginPath(); c.moveTo(tx-12,tt); c.lineTo(tx,tt+26); c.lineTo(tx+12,tt); c.closePath(); c.fillStyle='rgba(10,16,30,0.55)'; c.fill(); c.strokeStyle='rgba(255,255,255,0.45)'; c.lineWidth=2; c.stroke();
+  c.textAlign='center'; c.textBaseline='middle'; let fs=42; c.font='800 '+fs+'px Segoe UI, Arial'; while(c.measureText(text).width>470&&fs>22){ fs-=2; c.font='800 '+fs+'px Segoe UI, Arial'; }
+  const ty=by+bh/2; c.lineWidth=6; c.strokeStyle='rgba(0,0,0,0.85)'; c.strokeText(text,256,ty); c.fillStyle='#fff'; c.shadowColor='rgba(0,0,0,.6)'; c.shadowBlur=4; c.fillText(text,256,ty);
+  const tex=new THREE.CanvasTexture(cnv), spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false})); spr.scale.set(2.2,.58,1); return spr;
+}
+function sq3dFallback(host,items,mode){
+  host.style.height='auto'; host.innerHTML=`<div style="padding:.6rem;color:#e2e8f0">${items.map((x,i)=>`<div style="margin:.35rem 0;font-size:.8rem">${['🥇','🥈','🥉'][i]||(i+1)+'°'} <b>${x.key}</b> · ${x.txt}</div>`).join('')}<div style="font-size:.68rem;opacity:.7">Vista 2D: il 3D non è disponibile (connessione o WebGL).</div></div>`;
+}
+function sq3dBuild(host,items,mode){
+  const speed=mode==='speed', mob=window.matchMedia('(max-width:900px)').matches;
+  const W=Math.max(320,host.clientWidth||520), H=Math.max(260,host.clientHeight||320);
+  let renderer; try{ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true}); }catch(e){ return false; }
+  host.innerHTML=''; host.appendChild(renderer.domElement); renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); renderer.setSize(W,H,false); renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.domElement.style.cssText='width:100%;height:100%;display:block';
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(speed?38:42,W/H,.1,100);
+  if(speed){ camera.position.set(0,6.0,9); camera.lookAt(0,2.8,-3.0); } else { camera.position.set(0,6.2,15); camera.lookAt(0,1.2,-5.8); }
+  scene.add(new THREE.HemisphereLight(0xffffff,0xbcd2ff,.95)); const dir=new THREE.DirectionalLight(0xffffff,.82); dir.position.set(6,11,4); scene.add(dir);
+  const n=items.length, lanes=Math.max(1,n);
+  const pv=items.map(x=>x.prog), pMin=Math.min(...pv), pMax=Math.max(...pv), kv=items.map(x=>x.km), kMin=Math.min(...kv), kMax=Math.max(...kv);
+  const rankOf={}; items.forEach((x,i)=>{ rankOf[i]=i; });                       // items già ordinati dal migliore
+  const speedZ=(rank,total)=>{ const t=rank/Math.max(1,total-1); return -.5-Math.pow(t,.5)*6.0; };
+  const clock=new THREE.Clock(), states=[];
+  items.forEach((x,i)=>{
+    const kmNorm=(kMax-kMin)>0?(x.km-kMin)/(kMax-kMin):.5;
+    const pNorm=(pMax-pMin)>0?(speed?(pMax-x.prog)/(pMax-pMin):(x.prog-pMin)/(pMax-pMin)):.5;
+    const z=speed?speedZ(rankOf[i],n):(-10+pNorm*9);
+    let sp=(speed?5.4:8.4)/Math.max(2,lanes); if(mob) sp*=speed?.6:.8;
+    const px=((i+1)-(lanes+1)/2)*sp, scale=.82+kmNorm*.78, boost=speed?Math.max(.55,1-(rankOf[i]/Math.max(1,n-1))*.45):1;
+    const src=sq3dAvatar(x.key), model=sq3dBillboard(src); model.group.position.set(px,.02,z); scene.add(model.group);
+    const label=sq3dLabel(x.key+' • '+x.txt), eff=speed?scale*boost:scale, lby=3.6*eff+(speed&&rankOf[i]%2?1.8:0); label.position.set(px,lby,z); scene.add(label);
+    states.push({model,label,lby,phase:i*.75,base:eff});
+  });
+  if(speed){ const f=new THREE.Mesh(new THREE.PlaneGeometry(9.6,.45),new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide})); f.rotation.x=-Math.PI/2; f.position.set(0,.012,-1.25); scene.add(f); }
+  const st={stop:false};
+  const loop=()=>{ if(st.stop) return;
+    if(!document.body.contains(host)){ st.stop=true; scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ if(o.material.map) o.material.map.dispose(); o.material.dispose(); } }); renderer.dispose(); return; }
+    if(host.offsetParent===null){ requestAnimationFrame(loop); return; }
+    const t=clock.getElapsedTime();
+    states.forEach(r=>{ const sway=Math.sin(t*1.6+r.phase)*.08, bob=Math.sin(t*2.4+r.phase)*.05, pulse=1+Math.sin(t*2+r.phase)*.03, g=r.model.group;
+      g.position.y=.02+bob; g.rotation.y=sway; g.rotation.z=sway*.18; const s=r.base*1.02*pulse; g.scale.set(s,s,s);
+      r.model.shadow.material.opacity=Math.max(.1,.22-Math.abs(bob)*.9); const sh=1-Math.abs(bob)*1.2; r.model.shadow.scale.set(sh,sh,sh); r.label.position.y=r.lby+bob; });
+    renderer.render(scene,camera); requestAnimationFrame(loop); };
+  loop(); (window.__sq3dStates=window.__sq3dStates||[]).push(st); return true;
+}
+function sq3dHostStyle(mode){ const bg=mode==='speed'?'./images/luna.jpg':'./images/lunapienaraccolto.png'; return `linear-gradient(180deg,rgba(15,23,42,.25) 0%,rgba(15,23,42,.35) 100%),url('${bg}') center center / cover no-repeat`; }
+function sq3dCardHtml(){
+  if(!sqMetrics().length) return '';
+  setTimeout(sq3dInline,0);
+  const mob=window.matchMedia('(max-width:900px)').matches;
+  const card=(mode,title,sub)=>`<div class="coach-card" style="padding:.7rem .7rem .6rem"><div class="cc-t">${title} <span class="cc-h">${sub}</span></div><div style="position:relative"><div id="sq3dHost_${mode}" style="width:100%;height:${mode==='speed'?'360px':(mob?'66vh':'320px')};min-height:${mode==='speed'?'300px':(mob?'360px':'260px')};border-radius:12px;overflow:hidden;background:${sq3dHostStyle(mode)}"></div><div id="sq3dRank_${mode}" style="position:absolute;left:8px;right:8px;bottom:8px;pointer-events:none"></div></div></div>`;
+  return card('rank','🏃 Classifica 3D','avanzamento = score (km × velocità, 28 gg) · dimensione = km')
+   +`<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:-.4rem 0 .7rem"><button class="pab-btn" onclick="sq3dAvatars()">🎭 Personaggi</button></div>`
+   +card('speed','⚡ Atleta più veloce','ritmo medio di corsa, ultimi 28 giorni');
+}
+async function sq3dInline(){
+  (window.__sq3dStates||[]).forEach(s=>s.stop=true); window.__sq3dStates=[];
+  for(const mode of ['rank','speed']){
+    const host=el('sq3dHost_'+mode); if(!host) continue; const items=sq3dItems(mode);
+    const rk=el('sq3dRank_'+mode); if(rk) rk.innerHTML=items.length?`<div style="background:rgba(10,16,30,.72);border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:.35rem .55rem;font-size:.7rem;color:#e2e8f0;display:flex;flex-wrap:wrap;gap:.2rem .9rem;max-height:34%;overflow:auto">${items.map((x,i)=>`<span><b>${['🥇','🥈','🥉'][i]||(i+1)+'°'} ${x.key}</b> ${x.txt}</span>`).join('')}</div>`:'';
+    if(!items.length){ host.style.height='auto'; host.innerHTML='<div style="padding:1rem;color:#e2e8f0;font-size:.85rem">Servono corse con km e tempo negli ultimi 28 giorni.</div>'; continue; }
+    host.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#e2e8f0;font-weight:700;font-size:.85rem">Caricamento motore 3D…</div>';
+    const ok=await sqLoadThree(); if(el('sq3dHost_'+mode)!==host||!document.body.contains(host)) return;
+    let done=false; if(ok){ try{ done=sq3dBuild(host,items,mode); }catch(e){ done=false; } }
+    if(!done) sq3dFallback(host,items,mode);
+  }
+}
+function sq3dAvatars(){
+  const gs=athGroups().filter(g=>sqSessions(g.key).length||true); const box=el('modalBox'); box.style.maxWidth='520px';
+  const opt=(cur)=>SQ_AVATARS.map(a=>`<option value="${a}"${cur===a?' selected':''}>${a.replace('.png','')}</option>`).join('');
+  box.innerHTML=`<div class="modal-header" style="margin-bottom:.6rem"><div><div style="font-weight:700;font-size:1.05rem">🎭 Personaggi</div><div style="font-size:.7rem;color:var(--txt3)">Le immagini vengono lette dalla cartella <b>images</b> accanto al file HTML, come nella app originale.</div></div><button class="modal-close" onclick="perfClose()">✕</button></div>
+   ${gs.map(g=>{ const cur=sq3dAvatar(g.key).replace('./images/',''); return `<div style="display:flex;align-items:center;gap:.6rem;margin:.45rem 0"><span style="flex:1;font-weight:600">${g.key}</span><select class="text-input" style="width:auto" onchange="sq3dSetAvatar(this.dataset.k,this.value)" data-k="${g.key.replace(/"/g,'&quot;')}">${opt(cur)}</select></div>`; }).join('')}`;
+  el('modal').classList.remove('hidden');
+}
+function sq3dSetAvatar(key,val){
+  const grp=athGroups().find(g=>g.key===key); if(!grp) return; grp.members.forEach(([,p])=>{ p.avatar=val; });
+  try{ saveStore(store); }catch(e){} try{ if(typeof fbPush==='function') fbPush(); }catch(e){}
+  coachRefresh(); setTimeout(()=>sq3dAvatars(),50);
+}
+
+function sqCompare(){
+  const M=sqMetrics(); if(!M.length) return;
+  const best=(f,hi)=>{ const v=M.map(f).filter(x=>x!=null&&x>0); return v.length?(hi?Math.max(...v):Math.min(...v)):null; };
+  const cols=[['Km 7 gg',m=>m.km7,v=>Math.round(v*10)/10,1],['Km 28 gg',m=>m.km28,v=>Math.round(v),1],['Uscite 28 gg',m=>m.sess28,v=>v,1],['Ritmo medio',m=>m.pace28,v=>fmtPace(Math.round(v)),0],['Carico 7 gg',m=>m.ld7,v=>Math.round(v),1],['TRIMP 7 gg',m=>m.tr7,v=>Math.round(v),1],['ACWR',m=>m.acwr,v=>v.toFixed(2),0],['Stima 10K',m=>m.t10,v=>fmtHMS(Math.round(v)),0],['Lungo max',m=>m.L,v=>Math.round(v*10)/10+' km',1],['Score',m=>m.score,v=>v,1]];
+  const th=cols.map(c=>`<th style="white-space:nowrap">${c[0]}</th>`).join('');
+  const rows=M.map(m=>`<tr><td style="position:sticky;left:0;background:var(--surf);white-space:nowrap"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${m.col};margin-right:.35rem"></i><b>${m.key}</b></td>${cols.map(([l,f,fm,hi])=>{ const v=f(m); if(v==null||!(v>0)) return '<td style="color:var(--txt3)">—</td>'; const isB=l!=='ACWR'&&best(f,hi)===v&&M.length>1, red=l==='ACWR'&&v>1.3; return `<td style="white-space:nowrap;${isB?'color:#7fa893;font-weight:700':''}${red?'color:#ef4444;font-weight:700':''}">${fm(v)}</td>`; }).join('')}</tr>`).join('');
+  const box=el('modalBox'); box.style.maxWidth='900px';
+  box.innerHTML=`<div class="modal-header" style="margin-bottom:.6rem"><div><div style="font-weight:700;font-size:1.05rem">🔄 Confronto atleti</div><div style="font-size:.7rem;color:var(--txt3)">in verde il migliore di ogni colonna · ACWR in rosso sopra 1,3 · scorri di lato</div></div><button class="modal-close" onclick="perfClose()">✕</button></div>
+   <div style="overflow-x:auto;margin:0 -.3rem"><table class="coach-tbl perf-tbl" style="width:100%;font-size:.76rem"><thead><tr><th style="position:sticky;left:0;background:var(--surf)">Atleta</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  el('modal').classList.remove('hidden');
+}
+function sqInfo(){
+  const box=el('modalBox'); box.style.maxWidth='620px';
+  box.innerHTML=`<div class="modal-header" style="margin-bottom:.6rem"><div style="font-weight:700;font-size:1.05rem">❓ Come si calcola</div><button class="modal-close" onclick="perfClose()">✕</button></div>
+  <div style="font-size:.8rem;line-height:1.6;color:var(--txt2)"><p><b>Carico (sRPE)</b>: RPE × minuti di ogni sessione negli ultimi 7 giorni. L'RPE è ricavato dalla <i>sensazione</i> del log (😖 8 · 😣 6,5 · 😐 5 · 😊 3,5 · 🔥 2,5): è una stima, non l'RPE dichiarato.</p>
+  <p><b>TRIMP semplificato</b>: FC media × durata (ore) × 0,1, sommato sulle sessioni con FC.</p>
+  <p><b>ACWR</b> (calcolato solo con almeno 28 giorni di storico): carico acuto (RPE×ore, 7 gg) diviso la media del carico cronico (28 gg ÷ 4). Sopra 1,3 = rischio; è un indicatore statistico, non una diagnosi.</p>
+  <p><b>Score</b>: km di corsa × velocità media (km/h) negli ultimi 28 giorni.</p>
+  <p><b>Km</b>: solo corsa. Carico e ACWR includono anche le altre attività con durata.</p></div>`;
+  el('modal').classList.remove('hidden');
+}
 
 function renderCompare() {
   hide('tab-plan'); hide('tab-dashboard'); hide('tab-history'); show('tab-compare');
