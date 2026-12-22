@@ -6912,6 +6912,8 @@ function perfClose(){ el('modalBox').style.maxWidth=''; window._perfPid=null; cl
 const SQ_PAL=['#6f9bd1','#c0a672','#7fa893','#b27d88','#9a92b8','#6aa8a4','#d08a5a','#8fa3b8'];
 const SQ_RPE={1:8,2:6.5,3:5,4:3.5,5:2.5};                  // sensazione (1–5) → RPE stimato (1–10)
 let sqWeeks=12;
+const SQ3D_DEF={gAdj:1,gF:1.11,sex:'all',days:28,rankBy:'score',sizeBy:'km',speedBy:'avg',wKm:1,wSpd:1};
+function sq3dCfg(){ let c={}; try{ c=JSON.parse(localStorage.getItem('mfv3_3d')||'{}'); }catch(e){} return Object.assign({},SQ3D_DEF,c); }
 function sqSessions(key){
   const grp=athGroups().find(g=>g.key===key), out=[];
   (grp?grp.members:[]).forEach(([pid,p])=>Object.entries(p.log||{}).forEach(([k,l])=>{
@@ -6936,10 +6938,15 @@ function sqMetrics(){
     const tr7=sqSum(S,end-7*D,end,s=>s.hr?s.hr*(s.min/60)*0.1:0), tr7p=sqSum(S,end-14*D,end-7*D,s=>s.hr?s.hr*(s.min/60)*0.1:0);
     const run28=S.filter(s=>s.run&&s.km>0&&s.min>0&&s.ts>end-28*D), rk=run28.reduce((a,s)=>a+s.km,0), rm=run28.reduce((a,s)=>a+s.min,0);
     const spd=rm>0?rk/(rm/60):0, score=Math.round(rk*spd);
+    const cf=sq3dCfg(), runW=S.filter(x=>x.run&&x.km>0&&x.min>0&&x.ts>end-cf.days*D), kW=runW.reduce((a,x)=>a+x.km,0), mW=runW.reduce((a,x)=>a+x.min,0), spW=mW>0?kW/(mW/60):0;
+    const bestW=runW.filter(x=>x.km>=3).reduce((a,x)=>(!a||x.min/x.km<a)?x.min/x.km:a,null);
+    const gk=(cf.gAdj&&sq3dSex(g.key)==='F')?cf.gF:1;
+    const W3={gk,km:kW,pace:(cf.speedBy==='best'?(bestW?bestW*60:null):(kW>0?mW*60/kW:null))/gk||null,score:kW>0?Math.round(Math.pow(kW,cf.wKm)*Math.pow(spW*gk,cf.wSpd)):0,
+      load:sqSum(S,end-cf.days*D,end,x=>x.rpe*x.min),trimp:sqSum(S,end-cf.days*D,end,x=>x.hr?x.hr*(x.min/60)*0.1:0),sess:runW.length};
     const acwr=(end-28*D>=S[0].ts-D)?sqAcwr(S,end):null, perf=perfLevel(perfRuns(g.members[g.members.length-1][0]),perfAnalyze(perfRuns(g.members[g.members.length-1][0])));
     const wk=[],ld=[],ac=[];
     const first=S[0].ts; for(let w=sqWeeks-1;w>=0;w--){ const e=end-w*7*D, ts=e-D/2; if(e<first) continue; wk.push([ts,sqSum(S,e-7*D,e,s=>s.km)]); ld.push([ts,sqSum(S,e-7*D,e,s=>s.rpe*s.min)]); if(e-28*D>=first-D){ const a=sqAcwr(S,e); if(a!=null) ac.push([ts,a]); } }
-    return {key:g.key,col,n:S.length,km7,km7p,km28,ld7,ld7p,tr7,tr7p,spd,score,acwr,risk:acwr!=null&&acwr>1.3,sess28:run28.length,pace28:rk>0?rm*60/rk:null,t10:perf&&perf.t10,L:perf&&perf.L,wk,ld,ac};
+    return {key:g.key,col,W3,n:S.length,km7,km7p,km28,ld7,ld7p,tr7,tr7p,spd,score,acwr,risk:acwr!=null&&acwr>1.3,sess28:run28.length,pace28:rk>0?rm*60/rk:null,t10:perf&&perf.t10,L:perf&&perf.L,wk,ld,ac};
   }).filter(m=>m&&m.n>0);
 }
 const sqDelta=(a,b,u)=>{ if(!(b>0)) return ''; const d=Math.round((a-b)/b*100); return `<span style="color:${d>=0?'#7fa893':'#b27d88'}">${d>=0?'▲':'▼'} ${Math.abs(d)}%${u||''} vs sett. prec.</span>`; };
@@ -6975,16 +6982,21 @@ function sqLoadThree(){
   window.__thrP=(async()=>{ for(const u of urls){ if(await one(u)) return true; } window.__thrP=null; return false; })();
   return window.__thrP;
 }
+const SQ3D_RANK={score:['Score (km × velocità)',m=>m.W3.score,v=>'score '+v],km:['Km percorsi',m=>m.W3.km,v=>Math.round(v*10)/10+' km'],load:['Carico (RPE×min)',m=>m.W3.load,v=>Math.round(v)+' carico'],trimp:['TRIMP',m=>m.W3.trimp,v=>Math.round(v)+' TRIMP'],sess:['Numero di uscite',m=>m.W3.sess,v=>v+' uscite']};
+const SQ3D_SIZE={km:['Km percorsi',m=>m.W3.km],load:['Carico',m=>m.W3.load],sess:['Uscite',m=>m.W3.sess],none:['Tutti uguali',m=>1]};
 function sq3dItems(mode){
-  const M=sqMetrics();
-  const it=M.map(m=>({m,key:m.key,col:m.col,km:m.km28,prog:mode==='speed'?(m.pace28>0?m.pace28:null):(m.score>0?m.score:null),
-    txt:mode==='speed'?(m.pace28>0?fmtPace(Math.round(m.pace28))+' min/km':'—'):Math.round(m.km28*10)/10+' km'})).filter(x=>x.prog!=null);
+  const cf=sq3dCfg(), M=sqMetrics().filter(m=>!cf.sex||cf.sex==='all'||sq3dSex(m.key)===cf.sex), R=SQ3D_RANK[cf.rankBy]||SQ3D_RANK.score, Z=SQ3D_SIZE[cf.sizeBy]||SQ3D_SIZE.km;
+  const it=M.map(m=>{ const pv=mode==='speed'?m.W3.pace:R[1](m); return {m,key:m.key,col:m.col,km:Z[1](m),prog:pv>0?pv:null,
+    txt:(mode==='speed'?(m.W3.pace>0?fmtPace(Math.round(m.W3.pace))+' min/km':'—'):R[2](R[1](m)))+((m.W3.gk>1&&(mode==='speed'||cf.rankBy==='score'))?' *':'')}; }).filter(x=>x.prog!=null);
   it.sort((a,b)=>mode==='speed'?a.prog-b.prog:b.prog-a.prog); return it;
 }
 const SQ_AVATARS=['avatar1.png','avatar2.png','avatar3.png','avatar4.png','avatar5.png','avatar6.png','avatar7.png','avatar8.png','avatar9.png','avatar10.png','Flash.png','Superman.png','Thor.png','ironman.png','coniglio-bianco.png','joker.png'];
+function sq3dSex(key){ const grp=athGroups().find(g=>g.key===key); let v=''; if(grp) grp.members.forEach(([,p])=>{ if(p.sex) v=p.sex; }); return v; }
 function sq3dAvatar(key){
   const grp=athGroups().find(g=>g.key===key); let a=''; if(grp) grp.members.forEach(([,p])=>{ if(p.avatar) a=p.avatar; });
-  if(!a){ const i=Math.max(0,athGroups().findIndex(g=>g.key===key)); a='avatar'+(i%6+1)+'.png'; }
+  if(!a){ const gs=athGroups(), sx=sq3dSex(key), same=gs.filter(g=>sq3dSex(g.key)===sx), k=Math.max(0,same.findIndex(g=>g.key===key));
+    const F=['avatar5.png','coniglio-bianco.png'], Mn=['avatar1.png','avatar2.png','avatar3.png','avatar4.png','avatar6.png'];
+    a=sx==='F'?F[k%F.length]:(sx==='M'?Mn[k%Mn.length]:'avatar'+(Math.max(0,gs.findIndex(g=>g.key===key))%6+1)+'.png'); }
   return /^(https?:|data:|\.\/|\/)/.test(a)?a:'./images/'+a;
 }
 function sq3dDefaultSvg(){
@@ -7054,9 +7066,9 @@ function sq3dCardHtml(){
   setTimeout(sq3dInline,0);
   const mob=window.matchMedia('(max-width:900px)').matches;
   const card=(mode,title,sub)=>`<div class="coach-card" style="padding:.7rem .7rem .6rem"><div class="cc-t">${title} <span class="cc-h">${sub}</span></div><div style="position:relative"><div id="sq3dHost_${mode}" style="width:100%;height:${mode==='speed'?'360px':(mob?'66vh':'320px')};min-height:${mode==='speed'?'300px':(mob?'360px':'260px')};border-radius:12px;overflow:hidden;background:${sq3dHostStyle(mode)}"></div><div id="sq3dRank_${mode}" style="position:absolute;left:8px;right:8px;bottom:8px;pointer-events:none"></div></div></div>`;
-  return card('rank','🏃 Classifica 3D','avanzamento = score (km × velocità, 28 gg) · dimensione = km')
-   +`<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:-.4rem 0 .7rem"><button class="pab-btn" onclick="sq3dAvatars()">🎭 Personaggi</button></div>`
-   +card('speed','⚡ Atleta più veloce','ritmo medio di corsa, ultimi 28 giorni');
+  const cf=sq3dCfg(); return card('rank','🏃 Classifica 3D','avanzamento = '+(SQ3D_RANK[cf.rankBy]||SQ3D_RANK.score)[0].toLowerCase()+' · ultimi '+cf.days+' gg · dimensione = '+(SQ3D_SIZE[cf.sizeBy]||SQ3D_SIZE.km)[0].toLowerCase())
+   +`<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:-.4rem 0 .7rem"><button class="pab-btn" onclick="sq3dAvatars()">🎭 Personaggi</button><button class="pab-btn" onclick="sq3dSettings()">⚙ Impostazioni 3D</button></div>`
+   +card('speed','⚡ Atleta più veloce',(cf.speedBy==='best'?'migliore corsa ≥ 3 km':'ritmo medio di corsa')+', ultimi '+cf.days+' giorni');
 }
 async function sq3dInline(){
   (window.__sq3dStates||[]).forEach(s=>s.stop=true); window.__sq3dStates=[];
@@ -7074,13 +7086,38 @@ function sq3dAvatars(){
   const gs=athGroups().filter(g=>sqSessions(g.key).length||true); const box=el('modalBox'); box.style.maxWidth='520px';
   const opt=(cur)=>SQ_AVATARS.map(a=>`<option value="${a}"${cur===a?' selected':''}>${a.replace('.png','')}</option>`).join('');
   box.innerHTML=`<div class="modal-header" style="margin-bottom:.6rem"><div><div style="font-weight:700;font-size:1.05rem">🎭 Personaggi</div><div style="font-size:.7rem;color:var(--txt3)">Le immagini vengono lette dalla cartella <b>images</b> accanto al file HTML, come nella app originale.</div></div><button class="modal-close" onclick="perfClose()">✕</button></div>
-   ${gs.map(g=>{ const cur=sq3dAvatar(g.key).replace('./images/',''); return `<div style="display:flex;align-items:center;gap:.6rem;margin:.45rem 0"><span style="flex:1;font-weight:600">${g.key}</span><select class="text-input" style="width:auto" onchange="sq3dSetAvatar(this.dataset.k,this.value)" data-k="${g.key.replace(/"/g,'&quot;')}">${opt(cur)}</select></div>`; }).join('')}`;
+   ${gs.map(g=>{ const cur=sq3dAvatar(g.key).replace('./images/',''); const sx=sq3dSex(g.key); return `<div style="display:flex;align-items:center;gap:.5rem;margin:.45rem 0;flex-wrap:wrap"><span style="flex:1;font-weight:600;min-width:6rem">${g.key}</span><select class="text-input" style="width:auto" onchange="sq3dSetSex(this.dataset.k,this.value)" data-k="${g.key.replace(/"/g,'&quot;')}"><option value=""${sx===''?' selected':''}>Sesso —</option><option value="M"${sx==='M'?' selected':''}>Uomo</option><option value="F"${sx==='F'?' selected':''}>Donna</option></select><select class="text-input" style="width:auto" onchange="sq3dSetAvatar(this.dataset.k,this.value)" data-k="${g.key.replace(/"/g,'&quot;')}">${opt(cur)}</select></div>`; }).join('')}`;
   el('modal').classList.remove('hidden');
 }
+function sq3dSetSex(key,val){
+  const grp=athGroups().find(g=>g.key===key); if(!grp) return; grp.members.forEach(([,p])=>{ p.sex=val; if(!p.avatarSet) p.avatar=''; });
+  try{ saveStore(store); }catch(e){} coachRefresh(); setTimeout(()=>sq3dAvatars(),50);
+}
 function sq3dSetAvatar(key,val){
-  const grp=athGroups().find(g=>g.key===key); if(!grp) return; grp.members.forEach(([,p])=>{ p.avatar=val; });
+  const grp=athGroups().find(g=>g.key===key); if(!grp) return; grp.members.forEach(([,p])=>{ p.avatar=val; p.avatarSet=1; });
   try{ saveStore(store); }catch(e){} try{ if(typeof fbPush==='function') fbPush(); }catch(e){}
   coachRefresh(); setTimeout(()=>sq3dAvatars(),50);
+}
+
+
+function sq3dSet(k,v){ const c=sq3dCfg(); c[k]=(k==='days'||k==='wKm'||k==='wSpd'||k==='gF'||k==='gAdj')?(k==='gAdj'?(+v?1:0):(+v||SQ3D_DEF[k])):v; try{ localStorage.setItem('mfv3_3d',JSON.stringify(c)); }catch(e){} sq3dSettings(); coachRefresh(); }
+function sq3dReset(){ try{ localStorage.removeItem('mfv3_3d'); }catch(e){} sq3dSettings(); coachRefresh(); }
+function sq3dSettings(){
+  const c=sq3dCfg(), box=el('modalBox'); box.style.maxWidth='560px';
+  const sel=(k,o,cur)=>`<select class="text-input" style="width:100%" onchange="sq3dSet('${k}',this.value)">${o}</select>`;
+  const opts=(obj,cur)=>Object.entries(obj).map(([k,v])=>`<option value="${k}"${cur===k?' selected':''}>${v[0]}</option>`).join('');
+  const pr=[7,14,28,42,56,90,180].map(d=>`<button class="tab-btn ${c.days===d?'active':''}" onclick="sq3dSet('days',${d})">${d} gg</button>`).join(' ');
+  const row=(l,h,w)=>`<div style="margin:.7rem 0"><div style="font-size:.78rem;font-weight:600;margin-bottom:.25rem">${l}</div>${w}${h?`<div style="font-size:.68rem;color:var(--txt3);margin-top:.2rem">${h}</div>`:''}</div>`;
+  box.innerHTML=`<div class="modal-header" style="margin-bottom:.4rem"><div style="font-weight:700;font-size:1.05rem">⚙ Impostazioni grafici 3D</div><button class="modal-close" onclick="perfClose()">✕</button></div>
+   ${row('Intervallo temporale','Finestra di giorni, fino a oggi, usata da entrambi i grafici.',`<div style="display:flex;flex-wrap:wrap;gap:.3rem">${pr}</div><div style="display:flex;align-items:center;gap:.5rem;margin-top:.4rem"><span style="font-size:.72rem;color:var(--txt3)">oppure giorni:</span><input type="number" min="3" max="730" value="${c.days}" class="text-input" style="width:90px" onchange="sq3dSet('days',Math.max(3,Math.min(730,this.value)))"></div>`)}
+   ${row('🏃 Classifica: ordina per','Distanza dal traguardo nel grafico Classifica.',sel('rankBy',opts(SQ3D_RANK,c.rankBy)))}
+   ${c.rankBy==='score'?row('Formula dello score','score = km^a × velocità^b (velocità in km/h). Con a=1, b=1 è come l\'app originale; alza b per premiare di più la velocità, alza a per premiare il volume.',`<div style="display:flex;gap:.6rem;align-items:center"><span style="font-size:.75rem">a (km)</span><input type="number" step="0.1" min="0" max="3" value="${c.wKm}" class="text-input" style="width:80px" onchange="sq3dSet('wKm',this.value)"><span style="font-size:.75rem">b (velocità)</span><input type="number" step="0.1" min="0" max="3" value="${c.wSpd}" class="text-input" style="width:80px" onchange="sq3dSet('wSpd',this.value)"></div>`):''}
+   ${row('Atleti mostrati','Il sesso di ogni atleta si imposta in 🎭 Personaggi.',sel('sex','<option value="all"'+(c.sex==='all'?' selected':'')+'>Tutti</option><option value="M"'+(c.sex==='M'?' selected':'')+'>Solo uomini</option><option value="F"'+(c.sex==='F'?' selected':'')+'>Solo donne</option>'))}
+   ${row('Correzione per genere','Le donne ricevono un bonus sulla velocità, usato nello score e nel ritmo della classifica velocità (i km restano reali). Valori tipici dei record: 1,10–1,12. Serve aver impostato il sesso in 🎭 Personaggi.',`<div style="display:flex;gap:.6rem;align-items:center"><label style="font-size:.78rem;display:flex;gap:.35rem;align-items:center"><input type="checkbox" ${c.gAdj?'checked':''} onchange="sq3dSet('gAdj',this.checked?1:0)"> Attiva</label><span style="font-size:.75rem">fattore donne</span><input type="number" step="0.01" min="1" max="1.3" value="${c.gF}" class="text-input" style="width:90px" onchange="sq3dSet('gF',this.value)"></div>`)}
+   ${row('Dimensione del personaggio','Cosa rende più grande un atleta.',sel('sizeBy',opts(SQ3D_SIZE,c.sizeBy)))}
+   ${row('⚡ Velocità: ritmo da usare','Media = ritmo medio di tutte le corse nel periodo. Migliore = la corsa più veloce di almeno 3 km.',sel('speedBy','<option value="avg"'+(c.speedBy==='avg'?' selected':'')+'>Ritmo medio</option><option value="best"'+(c.speedBy==='best'?' selected':'')+'>Migliore corsa (≥ 3 km)</option>'))}
+   <button class="modal-btn" style="margin-top:.6rem" onclick="sq3dReset()">↩ Ripristina predefiniti</button>`;
+  el('modal').classList.remove('hidden');
 }
 
 function sqCompare(){
